@@ -1,6 +1,20 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>巽風 抽籤</title><meta name="description" content="巽風堪輿研究中心・站長專用 抽籤">
+<title>巽風抽籤</title><meta name="robots" content="noindex">
 <link rel="manifest" href="/app/qian.webmanifest"><link rel="apple-touch-icon" href="/app/qian-180.png"><link rel="icon" href="/app/qian-192.png">
-<meta name="theme-color" content="#0e0a08"></head>
-<body style="background:#0e0a08;color:#c9a24a;font-family:serif;text-align:center;padding-top:40vh">巽風 抽籤 載入中…
-<script>setTimeout(function(){location.replace("/qian?m=owner")},400)</script></body></html>
+<meta name="theme-color" content="#0e0a08"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="巽風抽籤">
+<style>body{margin:0;background:#0e0a08;color:#e8dcc4;font-family:"Noto Serif TC",serif;text-align:center;padding:40px 20px}img{width:96px;border-radius:20px}
+h1{color:#c9a24a;font-size:24px;margin:14px 0 24px}.b{display:block;max-width:360px;margin:12px auto;padding:16px;border-radius:12px;font-size:19px;font-weight:700;text-decoration:none;border:0;width:100%;font-family:inherit}
+.g{background:#c9a24a;color:#0e0a08}.o{background:none;border:1px solid #c9a24a;color:#c9a24a}p{color:#9a8f7a;font-size:14px;line-height:1.7}</style></head>
+<body><img src="/app/qian-192.png" alt=""><h1>巽風抽籤</h1>
+<button class="b g" id="ins" hidden>安裝到手機</button>
+<p id="tip" hidden>點右上角「⋮」→「安裝應用程式」或「加到主畫面」</p>
+<a class="b o" href="/qian?m=owner">直接打開</a>
+<p style="margin-top:30px">裝不起來的話：<a href="/app/xunfeng-qian.apk" style="color:#c9a24a">下載安裝檔</a></p>
+<script>
+if(matchMedia("(display-mode: standalone)").matches||document.referrer.startsWith("android-app://"))location.replace("/qian?m=owner");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});
+var ev=null;addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;document.getElementById("ins").hidden=false;document.getElementById("tip").hidden=true});
+setTimeout(function(){if(!ev)document.getElementById("tip").hidden=false},2500);
+document.getElementById("ins").onclick=function(){if(ev){ev.prompt();ev.userChoice.then(function(){ev=null;document.getElementById("ins").hidden=true})}};
+addEventListener("appinstalled",function(){document.getElementById("tip").hidden=false;document.getElementById("tip").textContent="已安裝，回主畫面點「巽風抽籤」圖示"});
+</script></body></html>
