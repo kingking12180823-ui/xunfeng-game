@@ -241,6 +241,7 @@ h1{font-family:var(--display);font-size:clamp(28px,8.5vw,34px);color:var(--gold2
   <a class="btn main" href="/2027" id="lkCard">看我的 2027 流年卡</a>
   <button class="btn gold" type="button" id="shot">存成籤紙圖片<small>可存相簿、分享到 LINE／FB</small></button>
   <a class="btn line" id="lkSave" href="https://lin.ee/QPJ7XDY" target="_blank" rel="noopener">傳到 LINE 給風羿老師保存<small>換手機也找得到・立春開封時通知你</small></a>
+  <a class="btn gold" id="goNext" href="/qian?m=owner" hidden>幫下一位求籤<small>站長模式・不限次數</small></a>
   <a class="btn ghost" id="goAsk2" href="/qian?m=ask" hidden>另有一事想問・問事籤<small>一件事問一次</small></a>
   <button class="btn ghost" id="lkCopy" type="button">複製我的籤連結<small id="copyMsg">任何手機打開都能還原這支籤</small></button>
 </section>
@@ -262,6 +263,9 @@ document.getElementById("lkTianji").href=withRef(document.getElementById("lkTian
 // 老師測試用：?reset=1 清除這支手機的抽籤紀錄與講座解鎖，回到學員第一次進來的狀態
 if(qs.get("reset")==="1"){try{localStorage.removeItem("xunfeng-qian-2027");localStorage.removeItem("xunfeng-qian-unlock");localStorage.removeItem("xunfeng-card-unlock")}catch(e){}location.replace("/qian")}
 const preview=qs.get("preview")==="1";
+// 站長模式：?m=owner，站長登入後不限時間、不限次數，抽完可幫下一位再抽（不存這支手機的紀錄）
+const OWN=qs.get("m")==="owner";
+if(OWN)fetch("https://audio.xunfengtw.com/api/owner-check",{credentials:"include"}).then(r=>r.json()).then(j=>{if(!(j&&j.owner))location.replace("https://xunfengtw.com/owner")}).catch(()=>location.replace("/qian"));
 // 問事籤：?m=ask，LINE 回覆的連結帶 #a=問事碼（存本次瀏覽）
 let ATOK="";{const am=location.hash.match(/a=([0-9a-z]+\.[0-9a-f]{16}\.[A-Za-z0-9_-]{16})/);try{if(am){sessionStorage.setItem("xf-ask-tok",am[1]);history.replaceState(null,"","/qian?m=ask")}ATOK=sessionStorage.getItem("xf-ask-tok")||""}catch(e){if(am)ATOK=am[1]}}
 const ASKMODE=qs.get("m")==="ask"||!!ATOK;
@@ -321,7 +325,7 @@ function decRec(k){try{const[b,c]=k.split(".");if(ck(b)!==c)return null;const a=
 const recURL=r=>location.origin+"/qian#k="+encRec(r);
 let LINKED=false,saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
 {const km=location.hash.match(/k=([A-Za-z0-9_-]+\.[a-z0-9]+)/);const lr=km&&decRec(km[1]);if(lr){LINKED=true;if(!saved&&!preview){try{localStorage.setItem(KEY,JSON.stringify(lr))}catch(e){}}saved=lr}}
-if(saved&&(!preview||LINKED)&&!ASKMODE){render(saved,false);show(4);try{if(!LINKED)$("goAsk2").hidden=false}catch(e){}}else{
+if(saved&&(!preview||LINKED)&&!ASKMODE&&!OWN){render(saved,false);show(4);try{if(!LINKED)$("goAsk2").hidden=false}catch(e){}}else{
 const GAN10="甲乙丙丁戊己庚辛壬癸",ZHI12="子丑寅卯辰巳午未申酉戌亥";
 function hourPillar(t){const d=new Date(t+8*3600000);let y=d.getUTCFullYear(),m=d.getUTCMonth(),dd=d.getUTCDate(),h=d.getUTCHours();
  if(h===23){const n=new Date(Date.UTC(y,m,dd+1));y=n.getUTCFullYear();m=n.getUTCMonth();dd=n.getUTCDate()}
@@ -332,7 +336,7 @@ function hourPillars(){const t=NOW();return [hourPillar(t),hourPillar(t-7200000)
  let UNL="";try{UNL=localStorage.getItem("xunfeng-qian-unlock")||""}catch(e){}
  const inW=k=>LECT[k]&&NOW()>=new Date(LECT[k].a).getTime()&&NOW()<=new Date(LECT[k].b).getTime();
  const LK=inW(REF)?REF:Object.keys(LECT).find(inW)||"",L=LECT[LK],inWin=!!LK;
- const canNow=preview||!!UNL||NOW()>=OPEN.getTime();
+ const canNow=preview||OWN||!!UNL||NOW()>=OPEN.getTime();
  const needPw=!canNow&&inWin;
  function pwGate(){$("gateMsg").innerHTML=lines(["講座學員限定・提前求籤","請輸入講座口令"]);$("pw").placeholder="講座口令";$("pwBox").hidden=false;$("go0").textContent="驗證口令";
   $("go0").onclick=async()=>{const v=($("pw").value||"").replace(/\s/g,"");let x="";try{const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("xf-"+v));x=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("")}catch(e){}
@@ -344,6 +348,7 @@ function hourPillars(){const t=NOW();return [hourPillar(t),hourPillar(t-7200000)
   fetch("/api/lecture").then(r=>r.json()).then(j=>{if(j.on)pwGate()}).catch(()=>{})}
  if(pool.length&&ASKMODE){if(canNow)setAsk();else if(!needPw){$("gateMsg").innerHTML=lines(["問事籤於 2027 立春開放","講座學員可提前使用"])}}
  else if(pool.length&&canNow)$("goAsk").hidden=false;
+ if(OWN){$("gateMsg").innerHTML=lines(["站長模式","不限時間、不限次數"]);$("goAsk").hidden=true;$("pwBox").hidden=true;$("go0").textContent="誠心求籤";$("go0").onclick=null}
  show(0)}
 $("go0").addEventListener("click",()=>{if($("go0").onclick)return;amb(true);show(5)});
 // 上香：三炷依序點燃
@@ -395,7 +400,7 @@ $("toss").addEventListener("click",()=>{if(tossing)return;tossing=true;tries++;c
   const flat=k<2?[true,false]:k===2?[true,true]:[false,false];bs.forEach((b,i)=>b.classList.toggle("flat",flat[i]));
   if(k<2){$("verdict").textContent="聖筊";$("verdictSub").textContent="神明應允，此籤屬於你";buzz([60,60,200]);
    setTimeout(()=>{const rec={n:drawn.n,y:drawn.y,t:NOW(),tries,who:WHO,lamp:LAMP,ask:ASKI,ed:NOW()<OPEN.getTime()?"lecture":"open"};if(ASKMODE){fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"save",t:ATOK,q:QTEXT,a:ASKI,n:rec.n,y:rec.y,who:WHO})}).then(r=>r.json()).catch(()=>null).then(j=>{renderAsk(j&&j.rec?j.rec:{n:rec.n,y:rec.y,a:ASKI,q:QTEXT,who:WHO,t:rec.t},!!(j&&j.existed));show(4)});return}
-    try{if(!preview)localStorage.setItem(KEY,JSON.stringify(rec))}catch(e){}render(rec,true);show(4)},1600)}
+    try{if(!preview&&!OWN)localStorage.setItem(KEY,JSON.stringify(rec))}catch(e){}render(rec,true);show(4);if(OWN){$("goNext").hidden=false;$("goAsk2").hidden=true}},1600)}
   else{$("verdict").textContent=k===2?"笑筊":"陰筊";$("verdictSub").textContent=(k===2?"神明笑而未答":"神明未允")+"。此籤不屬於你，請放回籤筒，重新搖籤";
    setTimeout(()=>{drawn=null;energy=0;$("meter").style.width="0";$("qno").textContent="";$("tube").classList.remove("drop");tossing=false;show(2)},2400);return}
   },1100)});
