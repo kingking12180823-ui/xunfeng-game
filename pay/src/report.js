@@ -33,7 +33,7 @@ const ADV = {
 export const idx = (v) => Math.round(50 + 40 * Math.tanh(v / 8));
 const LV = [[70, '大吉', '這半個月氣勢旺，想做的事可以主動出手。'], [60, '吉', '整體順，適合照計畫往前推。'], [45, '平', '不好不壞，照常做事，不必冒進。'], [35, '偏弱', '力氣不太夠，以守為主，重要決定往後延。'], [0, '凶', '要特別小心：少做大決定，顧好身體、錢和人際。']];
 export const level = (n) => LV.find((x) => n >= x[0]);
-const ratio = (n) => { const j = Math.max(5, Math.min(95, Math.round(n / 5) * 5)); return `吉${j}／凶${100 - j}`; };
+const ratio = (n) => { let j = Math.max(5, Math.min(95, Math.round(n / 5) * 5)); if (j === 50) j = n >= 50 ? 55 : 45; return `吉${j}／凶${100 - j}`; };
 
 function halfText(h, sex) {
   const good = [], warn = [];
