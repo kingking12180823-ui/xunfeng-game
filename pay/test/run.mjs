@@ -17,7 +17,7 @@ const form = (o) => ({ method: 'POST', body: new URLSearchParams(o) });
 
 // 報告內容
 const r = buildReport({ name: '我', y: 1978, m: 9, d: 5, h: 5, s: 'm' });
-ok(r.months.length === 12 && r.months.every((m) => m.first.sym && m.second.sym), '12 個月都有上下半月吉凶');
+ok(r.months.length === 12 && r.months.every((m) => m.first.ratio && m.second.ratio && m.first.lv), '12 個月都有上下半月吉凶');
 ok(!JSON.stringify(r).includes('女命') && !buildReport({ y: 1982, m: 3, d: 15, h: null, s: 'f' }).year.main.includes('男命'), '只留本人性別適用的句子');
 ok(r.pillars.length === 4 && r.year.axis, '有四柱與全年主軸');
 const r0 = buildReport({ y: 1990, m: 2, d: 3, h: null, s: 'f' });
@@ -78,5 +78,12 @@ ok((await (await h2('/liuyue', { headers: { Cookie: 'sid=good' } })).text()).inc
 const so = await h2('/liuyue/order', { ...form({ plan: 'family', p0_b: '1970-01-02', p0_s: 'm', p1_b: '1972-03-04', p1_s: 'f' }), headers: { Cookie: 'sid=good' } });
 ok(so.status === 303 && /\/liuyue\/r\//.test(so.headers.get('Location')), '站長送出不用付款，直接進報告');
 ok(!(await (await h2('/liuyue', { headers: { Cookie: 'sid=bad' } })).text()).includes('站長直接開出詳批'), '一般人仍要付款');
+const rp = await (await h2('/liuyue/order', { ...form({ plan: 'single', p0_b: '1975-09-09', p0_s: 'm' }), headers: { Cookie: 'sid=good' } })).headers.get('Location');
+const rh = await (await h2(rp, { headers: { Cookie: 'sid=good' } })).text();
+ok(rh.includes('全年運勢起伏') && rh.includes('<svg') && rh.includes('站長 AI 討論盤面'), '站長看詳批有起伏圖與 AI 討論');
+ok(!(await (await h2(rp, { headers: { Cookie: 'sid=bad' } })).text()).includes('站長 AI 討論盤面'), '一般人看不到 AI 討論');
+ok(!/[◎☆★]/.test(rh) && rh.includes('可以做') && rh.includes('吉'), '詳批改為白話（無符號術語）');
+const ai = await h2('/liuyue/ai', { method: 'POST', headers: { Cookie: 'sid=bad', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: rp.split('/').pop(), k: 0, messages: [{ role: 'user', content: 'hi' }] }) });
+ok(ai.status === 403, 'AI 討論只有站長能用');
 console.log(`\n${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

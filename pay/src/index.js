@@ -10,6 +10,7 @@ const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const H = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
 const html = (b, status = 200, extra = {}) => new Response(b, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', ...H, ...extra } });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const redirect = (to, extra = {}) => new Response(null, { status: 303, headers: { Location: to, ...extra } });
 const newId = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => (x % 36).toString(36)).join('');
 export function newCode() { const b = crypto.getRandomValues(new Uint8Array(8)); let s = ''; for (const x of b) s += ABC[x % ABC.length]; return `LY-${s.slice(0, 4)}-${s.slice(4)}`; }
@@ -93,24 +94,54 @@ function parsePersons(f, max) {
   return { persons: out };
 }
 
-const hs = (h, label) => `<div class="half"><div class="t">${label}<br>${esc(h.sym)}</div><div>${h.theme ? `<b>${esc(h.theme)}</b><br><span class="muted">${esc(h.themeD)}</span>` : '<span class="muted">氣勢平穩，照常推進即可。</span>'}
-${h.good.map((g) => `<div class="ok">＋ ${esc(g)}</div>`).join('')}${h.warn.map((w) => `<div class="no">△ ${esc(w)}</div>`).join('')}</div></div>`;
+const LVC = { 大吉: '#7fb069', 吉: '#c9a24a', 平: '#b9ac93', 偏弱: '#d08a4a', 凶: '#c0392b' };
+const hs = (h, label) => `<div class="half"><div class="t">${label}<br><b style="color:${LVC[h.lv]}">${esc(h.lv)}</b><br><small>${esc(h.ratio)}</small></div><div>
+<p style="margin:0 0 6px"><b>${esc(h.say)}</b></p>
+${h.theme ? `<p style="margin:0 0 6px">重點：<b>${esc(h.theme)}</b>——${esc(h.themeD)}</p>` : ''}
+${h.good.map((g) => `<div class="ok">✔ 可以做：${esc(g)}</div>`).join('')}${h.warn.map((w) => `<div class="no">⚠ 要小心：${esc(w)}</div>`).join('')}</div></div>`;
 
-function reportHtml(r) {
-  const P = ['年柱', '月柱', '日柱', '時柱'];
-  return `<div class="card"><h2 style="margin-top:.2em">${esc(r.name || '本人')}</h2>
-<p class="muted">${esc(r.birth)}（農曆 ${esc(r.lunar)}）・${esc(r.hourName)}・${esc(r.sex)}</p>
-<div class="pillars">${r.pillars.map((p, i) => `<div><small>${P[i]}</small><b>${esc(p)}</b></div>`).join('')}</div>
-${r.special ? '<p class="no">此盤結構特殊，系統推算僅供參考，建議請風羿老師親自細批。</p>' : ''}
-<h3>今年主軸：${esc(r.year.axis)}</h3><p>${esc(r.year.main)}</p>
-<p class="muted">${esc(r.year.lead)}<br>${esc(r.year.xi)}<br>${esc(r.year.ji)}<br>目前大運：${esc(r.dayun)}　流年十神：${esc(r.year.ss)}</p>
-<p class="muted">喜用：${esc(r.xi.join('、') || '—')}　忌：${esc(r.ji.join('、') || '—')}</p>
-<h3>逐月詳批</h3><p class="muted">◎ 好　○ 平偏吉　― 平　☆ 平偏糟　★ 糟。上半月看天干之氣，下半月看地支之氣。</p>
-${r.months.map((m) => `<div class="mon${m.key ? ' key' : ''}"><h3>${m.name}（${esc(m.gz)}）<span class="muted" style="font-family:inherit;font-weight:400">　${esc(m.from)}–${esc(m.to)}</span></h3>
-${hs(m.first, '上半月')}${hs(m.second, '下半月')}${m.events.map((e) => `<div class="muted">・${esc(e)}</div>`).join('')}</div>`).join('')}</div>`;
+// 全年運勢起伏圖（24 個半月）
+function trendSvg(months) {
+  const pts = []; months.forEach((m) => { pts.push(m.first.n, m.second.n); });
+  const W = 640, H = 220, L = 34, R = 10, T = 14, B = 34, x = (i) => L + (i + 0.5) * (W - L - R) / 24, y = (n) => T + (100 - n) / 100 * (H - T - B);
+  const path = pts.map((n, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(n).toFixed(1)}`).join('');
+  const area = `${path}L${x(23).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="2027 全年運勢起伏圖">
+<rect x="${L}" y="${y(100)}" width="${W - L - R}" height="${y(60) - y(100)}" fill="rgba(127,176,105,.08)"/><rect x="${L}" y="${y(45)}" width="${W - L - R}" height="${y(0) - y(45)}" fill="rgba(192,57,43,.08)"/>
+${[0, 50, 100].map((n) => `<line x1="${L}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}" stroke="#3A2F22" ${n === 50 ? 'stroke-dasharray="4 4"' : ''}/><text x="${L - 6}" y="${y(n) + 4}" fill="#B9AC93" font-size="11" text-anchor="end">${n}</text>`).join('')}
+<path d="${area}" fill="rgba(201,162,74,.12)"/><path d="${path}" fill="none" stroke="#C9A24A" stroke-width="2.5" stroke-linejoin="round"/>
+${pts.map((n, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(n).toFixed(1)}" r="3.5" fill="${n >= 60 ? '#7fb069' : n < 45 ? '#c0392b' : '#C9A24A'}"/>`).join('')}
+${months.map((m, k) => `<text x="${((x(2 * k) + x(2 * k + 1)) / 2).toFixed(1)}" y="${H - 12}" fill="#B9AC93" font-size="11" text-anchor="middle">${m.name.replace('月', '')}</text>`).join('')}
+<text x="${W - R}" y="${y(100) + 12}" fill="#7fb069" font-size="11" text-anchor="end">順</text><text x="${W - R}" y="${y(0) - 4}" fill="#c0392b" font-size="11" text-anchor="end">要小心</text></svg>
+<p class="muted" style="margin:4px 0 0;font-size:13px">每個月分上、下半月兩個點；50 是平，越高越順，越低越要小心。</p>`;
 }
 
-function reportPage(o, conf) {
+function reportHtml(r, k, owner) {
+  const P = ['年柱', '月柱', '日柱', '時柱'], S = r.summary;
+  return `<div class="card"><h2 style="margin-top:.2em">${esc(r.name || '本人')}</h2>
+<p class="muted">${esc(r.birth)}（農曆 ${esc(r.lunar)}）・${esc(r.hourName)}・${esc(r.sex)}</p>
+${r.special ? '<p class="no">此盤結構特殊，系統推算僅供參考，建議請風羿老師親自細批。</p>' : ''}
+<h3>一句話看 2027：${esc(r.year.axis)}</h3><p>${esc(r.year.main)}</p>
+<p>全年運勢：<b style="color:${LVC[S.lv]}">${esc(S.lv)}（${esc(S.ratio)}）</b><br>最順的月份：<b>${S.best.map(esc).join('、')}</b>——大事、簽約、開始新計畫，排在這幾個月。<br>要小心的月份：<b>${S.worst.map(esc).join('、')}</b>——少做大決定，多留備案。</p>
+<h3>全年運勢起伏</h3>${trendSvg(r.months)}
+<h3>每個月怎麼走</h3><p class="muted">「吉／凶」是這半個月好壞的比例；✔ 是適合做的事，⚠ 是要小心的事。</p>
+${r.months.map((m) => `<div class="mon${m.key ? ' key' : ''}"><h3>${m.name}<span class="muted" style="font-family:inherit;font-weight:400">　${esc(m.from)}–${esc(m.to)}</span></h3>
+${hs(m.first, '上半月')}${hs(m.second, '下半月')}${m.events.map((e) => `<div class="muted">・這個月也可能：${esc(e)}</div>`).join('')}</div>`).join('')}
+<details style="margin-top:14px"><summary class="muted">命理依據（給懂命理的人看）</summary>
+<div class="pillars">${r.pillars.map((p, i) => `<div><small>${P[i]}</small><b>${esc(p)}</b></div>`).join('')}</div>
+<p class="muted">${esc(r.year.lead)}<br>${esc(r.year.xi)}<br>${esc(r.year.ji)}<br>目前大運：${esc(r.dayun)}　流年十神：${esc(r.year.ss)}<br>喜用：${esc(r.xi.join('、') || '—')}　忌：${esc(r.ji.join('、') || '—')}<br>
+${r.months.map((m) => `${m.name}（${esc(m.gz)}）上 ${m.first.n}／下 ${m.second.n}`).join('　')}</p></details>
+${owner ? aiBox(k) : ''}</div>`;
+}
+
+// 站長專用：AI 討論這張盤
+const aiBox = (k) => `<div class="card noprint" style="border-color:#C9A24A;margin-top:16px"><h3 style="margin-top:0">🔒 站長 AI 討論盤面</h3>
+<p class="muted" style="margin-top:0">只有站長看得到。可以問：「三月適合開店嗎？」「幫我寫一段說給客人聽的話」「她的感情運哪個月最好？」</p>
+<div id="aiLog${k}" style="display:grid;gap:8px;margin-bottom:8px"></div>
+<form onsubmit="return xfAi(event,${k})"><textarea id="aiQ${k}" rows="3" style="width:100%;box-sizing:border-box" placeholder="輸入你想討論的問題"></textarea>
+<button class="btn" style="margin-top:6px">送出</button></form></div>`;
+
+function reportPage(o, conf, owner) {
   const persons = JSON.parse(o.persons);
   if (o.status !== 'paid') {
     const info = o.pay_info ? JSON.parse(o.pay_info) : null;
@@ -118,11 +149,15 @@ function reportPage(o, conf) {
 <p>付款完成後，重新整理此頁就會出現詳批（共 ${persons.length} 位）。</p><p class="muted">請收藏這個網址。</p></div>`);
   }
   return shell('2027 流月詳批', `<h1>2027 丁未流月詳批</h1><p class="muted noprint">報告編號 ${esc(o.id.slice(0, 8).toUpperCase())}・${esc(PLANS[o.plan].label)}・請收藏此網址</p>
-${persons.map((p) => reportHtml(buildReport(p))).join('')}
+${persons.map((p, k) => reportHtml(buildReport(p), k, owner)).join('')}${owner ? aiScript(o.id) : ''}
 <p class="noprint" style="text-align:center"><button class="btn ghost" onclick="print()">存成 PDF／列印</button></p>
 <div class="cta noprint"><h3 style="margin-top:0">系統看的是趨勢，老師看的是你</h3><p class="muted">想把命盤、居家與近況放在一起看，或要逐月由老師親批，請預約風羿老師。</p>
 <a class="btn" href="${BOOK}">預約一對一</a><a class="btn ghost" href="${XIPI}">流月細批（老師親批）</a><a class="btn ghost" href="${LINE}">官方 LINE</a></div>`);
 }
+
+const aiScript = (id) => `<script>const XH={};async function xfAi(e,k){e.preventDefault();const q=document.getElementById('aiQ'+k),log=document.getElementById('aiLog'+k),t=q.value.trim();if(!t)return false;
+const h=XH[k]=XH[k]||[];h.push({role:'user',content:t});q.value='';const add=(c,w)=>{const d=document.createElement('div');d.style.cssText='white-space:pre-wrap;padding:10px;border-radius:10px;'+(w?'background:#2a2219':'background:#1e1a16;border:1px solid #3A2F22');d.textContent=c;log.appendChild(d);return d};
+add(t,1);const w=add('思考中…');try{const r=await fetch('/liuyue/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:${JSON.stringify(id)},k,messages:h})});const j=await r.json();w.textContent=j.text||('出錯了：'+(j.error||r.status));if(j.text)h.push({role:'assistant',content:j.text})}catch(x){w.textContent='連線失敗，再試一次'}return false}</script>`;
 
 function payForm(conf, params) {
   return `<!doctype html><html lang="zh-Hant-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>前往綠界付款</title>
@@ -219,8 +254,39 @@ export async function handle(req, env) {
   if ((m = /^\/liuyue\/r\/([0-9a-z]{24})$/.exec(p)) && req.method === 'GET') {
     const o = await env.DB.prepare('SELECT * FROM ly_orders WHERE id=?').bind(m[1]).first();
     if (!o) return html(shell('找不到', '<h1>找不到這份詳批</h1>'), 404);
-    if (o.status !== 'paid' && (await isAdmin(req, env))) return html(reportPage({ ...o, status: 'paid' }));
-    return html(reportPage(o));
+    const own = await isAdmin(req, env);
+    if (o.status !== 'paid' && own) return html(reportPage({ ...o, status: 'paid' }, null, true));
+    return html(reportPage(o, null, own));
+  }
+
+  // 站長 AI 討論盤面（經大藏經站的站長 AI 服務，只認站長登入）
+  if (p === '/liuyue/ai' && isPost) {
+    if (!(await isAdmin(req, env)) || !env.AUDIO) return json({ error: '只有站長可以使用' }, 403);
+    let b = {};
+    try { b = await req.json(); } catch { /* 空 */ }
+    const o = /^[0-9a-z]{24}$/.test(String(b.id)) ? await env.DB.prepare('SELECT persons FROM ly_orders WHERE id=?').bind(b.id).first() : null;
+    const person = o && JSON.parse(o.persons)[Number(b.k) || 0];
+    if (!person) return json({ error: '找不到這份詳批' }, 404);
+    const r = buildReport(person);
+    const data = {
+      本人: { 稱呼: r.name || '本人', 性別: r.sex, 出生: r.birth, 農曆: r.lunar, 時辰: r.hourName, 四柱: r.pillars.join(' '), 身強: r.strong ? '身強' : '身弱', 喜用: r.xi, 忌: r.ji, 大運: r.dayun, 特殊格局: r.special },
+      流年: { 主軸: r.year.axis, 說明: r.year.main, 流年十神: r.year.ss, 喜: r.year.xi, 忌: r.year.ji, 全年: r.summary },
+      逐月: r.months.map((m) => ({ 月: m.name, 干支: m.gz, 期間: `${m.from}–${m.to}`, 上半月: { 指數: m.first.n, 吉凶: m.first.ratio, 重點: m.first.theme, 說明: m.first.themeD, 可做: m.first.good, 小心: m.first.warn }, 下半月: { 指數: m.second.n, 吉凶: m.second.ratio, 重點: m.second.theme, 說明: m.second.themeD, 可做: m.second.good, 小心: m.second.warn }, 沖合: m.events })),
+    };
+    const system = `你是巽風堪輿研究中心風羿老師（2,200+ 現場堪驗經驗）的命理助理，正在和老師討論一位客人的 2027 丁未年流月盤。以下是系統排出的盤面與逐月推算（運勢指數 50 為平，越高越順）：
+${JSON.stringify(data)}
+
+回答規則：
+1. 一律繁體中文、白話，老師和客人都要聽得懂。
+2. 每個判斷分三層：①白話結論（一兩句，像對客人說話）②生活比喻，說明為什麼（不用術語）③【依據】簡短列出命理依據（十神、喜忌、干支），放在最後。
+3. 一定要給明確的吉凶比率（例如：吉70／凶30）和清楚的結論，不可以說「好壞參半」這類模糊的話。
+4. 問到時間點，就從逐月資料挑出具體月份與上下半月。
+5. 最後附一段「說給客人聽」，可以直接念給客人聽或貼到 LINE。
+6. 只根據上面的盤面資料推論，資料沒有的不要編；健康、法律、投資不下定論，提醒參考專業意見。`;
+    const res = await env.AUDIO.fetch('https://audio.xunfengtw.com/api/owner-ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: req.headers.get('Cookie') || '' }, body: JSON.stringify({ system, messages: Array.isArray(b.messages) ? b.messages.slice(-20) : [] }) });
+    const j = await res.json().catch(() => ({ error: 'AI 服務沒有回應' }));
+    if (res.status === 403) return json({ error: '請先到 xunfengtw.com/owner 用站長帳號登入（AI 需要站長帳號，不能只用詳批後台密碼）' }, 403);
+    return json(j, res.ok ? 200 : 502);
   }
 
   if (p === '/ecpay/info' && isPost) {

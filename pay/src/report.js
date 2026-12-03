@@ -21,22 +21,45 @@ function bySex(t, sex) {
   return out.join('').replace(/；$/, '。');
 }
 
+// 白話建議：依「哪一類事情」×「變強或變弱」×「對你有利或不利」給一句人話
+const ADV = {
+  印星: { ug: '有貴人、長輩願意幫忙，適合進修、考證照、辦文件手續', ub: '容易想太多、太依賴別人；長輩或別人的意見參考就好，自己拿主意', dg: '少靠別人，自己做決定反而順', db: '文件、合約容易出錯，簽名前多看兩遍；靠山變少，凡事自己來' },
+  食傷: { ug: '適合表現自己：提案、談判、做行銷、發表作品', ub: '話多容易出錯、得罪人，開口前先想三秒', dg: '少說多做，低調反而有利', db: '想說的說不出口、心情悶，找信任的人聊聊或寫下來' },
+  財星: { ug: '有進財機會，適合談生意、收款、做財務規劃', ub: '錢來得快去得也快，花費和投資都要節制', dg: '花錢的壓力變小，專心本業就好', db: '收入偏緊、容易破財，大筆支出盡量往後延' },
+  官殺: { ug: '工作上有表現機會，肯扛責任會被看見', ub: '壓力大、上司或客戶要求多，量力而為、不要硬扛', dg: '工作壓力變小，可以喘口氣、調整步調', db: '工作提不起勁、容易鬆散，自己訂好進度' },
+  比劫: { ug: '朋友、同事幫得上忙，適合找人合作', ub: '競爭多、利益容易被分走；不借錢、合夥事先講清楚', dg: '少了競爭干擾，專心做自己的事', db: '容易孤軍奮鬥、信心不足，主動開口找人幫忙' },
+};
+// 運勢指數 0–100（50 為平）
+export const idx = (v) => Math.round(50 + 40 * Math.tanh(v / 8));
+const LV = [[70, '大吉', '這半個月氣勢旺，想做的事可以主動出手。'], [60, '吉', '整體順，適合照計畫往前推。'], [45, '平', '不好不壞，照常做事，不必冒進。'], [35, '偏弱', '力氣不太夠，以守為主，重要決定往後延。'], [0, '凶', '要特別小心：少做大決定，顧好身體、錢和人際。']];
+export const level = (n) => LV.find((x) => n >= x[0]);
+const ratio = (n) => { const j = Math.max(5, Math.min(95, Math.round(n / 5) * 5)); return `吉${j}／凶${100 - j}`; };
+
 function halfText(h, sex) {
   const good = [], warn = [];
   for (const ln of h.lines) {
-    const m = /^.+?・.+? ([+-]?[\d.]+)：(.+?)（(合喜用|犯忌)）$/.exec(ln);
-    if (!m) continue;
-    const up = Number(m[1]) > 0;
-    if (m[3] === '犯忌') warn.push(m[2]);
-    else if (up) good.push(m[2]);
+    const m = /^.+?・(.+?) ([+-]?[\d.]+)：.+?（(合喜用|犯忌)）$/.exec(ln);
+    if (!m || !ADV[m[1]]) continue;
+    const up = Number(m[2]) > 0, ok = m[3] === '合喜用';
+    (ok ? good : warn).push(ADV[m[1]][(up ? 'u' : 'd') + (ok ? 'g' : 'b')]);
   }
-  return { sym: h.sym, s: h.s, theme: plain(h.main), themeD: bySex(h.mainD, sex), good, warn };
+  const n = idx(h.v), L = level(n);
+  return { n, lv: L[1], say: L[2], ratio: ratio(n), theme: plain(h.main), themeD: bySex(h.mainD, sex), good, warn };
 }
+const plainEvent = (e) => String(e).replace(/^[^：]*：/, '').replace(/[年月日時]柱（(.+?)）/g, '$1');
 
 export function buildReport(person) {
   const r = compute({ y: person.y, m: person.m, d: person.d, hour: HOUR_OF(person.h), minute: 0, sex: person.s });
+  const months = r.months.map((m) => ({
+    name: MONTH_NAME[m.i], gz: m.gz, from: m.from, to: m.to, key: m.key,
+    first: halfText(m.S, person.s), second: halfText(m.Z, person.s), events: m.zr.map(plainEvent),
+  }));
+  months.forEach((m) => { m.n = Math.round((m.first.n + m.second.n) / 2); });
+  const avg = Math.round(months.reduce((a, m) => a + m.n, 0) / months.length);
+  const rank = [...months].sort((a, b) => b.n - a.n);
+  const summary = { avg, lv: level(avg)[1], ratio: ratio(avg), best: rank.slice(0, 3).map((m) => m.name), worst: rank.slice(-3).reverse().map((m) => m.name) };
   return {
-    name: person.name || '',
+    summary, name: person.name || '',
     birth: `${person.y}/${person.m}/${person.d}`,
     hourName: person.h === null ? '時辰不詳' : HOUR_NAME[person.h],
     sex: person.s === 'm' ? '男' : '女',
@@ -47,9 +70,6 @@ export function buildReport(person) {
     dayun: r.dayun.cur,
     special: r.special,
     year: { ...r.year, axis: plain(r.year.axis), main: bySex(r.year.main, person.s) },
-    months: r.months.map((m) => ({
-      name: MONTH_NAME[m.i], gz: m.gz, from: m.from, to: m.to, key: m.key,
-      first: halfText(m.S, person.s), second: halfText(m.Z, person.s), events: m.zr,
-    })),
+    months,
   };
 }
