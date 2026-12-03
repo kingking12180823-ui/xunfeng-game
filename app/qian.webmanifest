@@ -1,7 +1,7 @@
 {
   "id": "/app-qian",
   "name": "巽風 2027 抽籤",
-  "short_name": "抽籤",
+  "short_name": "巽風抽籤",
   "start_url": "/qian?m=owner",
   "scope": "/",
   "display": "standalone",

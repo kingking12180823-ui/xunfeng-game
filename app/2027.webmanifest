@@ -1,7 +1,7 @@
 {
   "id": "/app-2027",
   "name": "巽風 2027 流年卡",
-  "short_name": "流年卡",
+  "short_name": "巽風流年卡",
   "start_url": "/2027?m=owner",
   "scope": "/",
   "display": "standalone",
