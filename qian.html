@@ -124,7 +124,7 @@ h1{font-family:var(--display);font-size:clamp(28px,8.5vw,34px);color:var(--gold2
 #shotBox[hidden]{display:none}#shotBox img{max-height:72vh;max-width:100%;border-radius:10px}
 #shotBox p{color:#f3d28a;margin:0;font-size:16px;text-align:center}#shotBox .row{display:flex;gap:10px}#shotBox .btn{min-width:120px;margin:0}
 </style>
-</head>
+<script>/* 站長 App：?m=owner 時才提供安裝（加到主畫面） */if(new URLSearchParams(location.search).get("m")==="owner"){const H=document.head,a=(t,o)=>{const e=document.createElement(t);for(const k in o)e.setAttribute(k,o[k]);H.appendChild(e)};a("link",{rel:"manifest",href:"/app/qian.webmanifest"});a("link",{rel:"apple-touch-icon",href:"/app/qian-180.png"});a("meta",{name:"apple-mobile-web-app-capable",content:"yes"});a("meta",{name:"mobile-web-app-capable",content:"yes"});a("meta",{name:"apple-mobile-web-app-title",content:"抽籤"});a("meta",{name:"apple-mobile-web-app-status-bar-style",content:"black"})}</script></head>
 <body>
 <main>
 <header><span class="seal">巽</span><span class="brand">巽風三百八十四籤</span></header>
@@ -265,7 +265,7 @@ if(qs.get("reset")==="1"){try{localStorage.removeItem("xunfeng-qian-2027");local
 const preview=qs.get("preview")==="1";
 // 站長模式：?m=owner，站長登入後不限時間、不限次數，抽完可幫下一位再抽（不存這支手機的紀錄）
 const OWN=qs.get("m")==="owner";
-if(OWN)fetch("https://audio.xunfengtw.com/api/owner-check",{credentials:"include"}).then(r=>r.json()).then(j=>{if(!(j&&j.owner))location.replace("https://xunfengtw.com/owner")}).catch(()=>location.replace("/qian"));
+if(OWN)fetch("https://audio.xunfengtw.com/api/owner-check",{credentials:"include"}).then(r=>r.json()).then(j=>{if(!(j&&j.owner))location.replace("https://xunfengtw.com/login?next="+encodeURIComponent(location.href))}).catch(()=>location.replace("/qian"));
 // 問事籤：?m=ask，LINE 回覆的連結帶 #a=問事碼（存本次瀏覽）
 let ATOK="";{const am=location.hash.match(/a=([0-9a-z]+\.[0-9a-f]{16}\.[A-Za-z0-9_-]{16})/);try{if(am){sessionStorage.setItem("xf-ask-tok",am[1]);history.replaceState(null,"","/qian?m=ask")}ATOK=sessionStorage.getItem("xf-ask-tok")||""}catch(e){if(am)ATOK=am[1]}}
 const ASKMODE=qs.get("m")==="ask"||!!ATOK;

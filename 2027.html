@@ -103,7 +103,7 @@ h2::before{content:"";width:5px;height:18px;background:var(--red);border-radius:
 #shotBox[hidden],#qrBox[hidden]{display:none}#shotBox img{max-height:72vh;max-width:100%;border-radius:10px;box-shadow:0 0 0 1px var(--line)}
 #shotBox p{color:var(--gold2);margin:0;font-size:16px;text-align:center}#shotBox .row{display:flex;gap:10px}#shotBox button{min-width:120px}
 </style>
-</head>
+<script>/* 站長 App：?m=owner 時才提供安裝（加到主畫面） */if(new URLSearchParams(location.search).get("m")==="owner"){const H=document.head,a=(t,o)=>{const e=document.createElement(t);for(const k in o)e.setAttribute(k,o[k]);H.appendChild(e)};a("link",{rel:"manifest",href:"/app/2027.webmanifest"});a("link",{rel:"apple-touch-icon",href:"/app/2027-180.png"});a("meta",{name:"apple-mobile-web-app-capable",content:"yes"});a("meta",{name:"mobile-web-app-capable",content:"yes"});a("meta",{name:"apple-mobile-web-app-title",content:"流年卡"});a("meta",{name:"apple-mobile-web-app-status-bar-style",content:"black"})}</script></head>
 <body>
 <main>
 <header><span class="seal">巽</span><span class="brand">巽風堪輿研究中心</span></header>
@@ -339,7 +339,7 @@ if(!inLect)fetch("/api/lecture").then(r=>r.json()).then(j=>{if(j.on){inLect=true
 if(/[?&]reset=1/.test(location.search)){try{localStorage.removeItem(UKEY);localStorage.removeItem("xunfeng-qian-unlock");localStorage.removeItem("xunfeng-qian-2027");sessionStorage.clear()}catch(e){}try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}}
 function applyLock(){const ok=unlocked();$("full").hidden=!ok;$("gate").hidden=ok;$("cpwBox").hidden=!inLect}
 // 站長（在 xunfengtw.com 登入過）直接解鎖完整解讀
-if(/(^|\.)xunfengtw\.com$/.test(location.hostname)){fetch("https://audio.xunfengtw.com/api/owner-check",{credentials:"include"}).then(r=>r.json()).then(j=>{if(j&&j.owner){if(!unlocked())setUnlock(NOW()+30*864e5,"owner");applyLock()}}).catch(()=>{})}
+if(/(^|\.)xunfengtw\.com$/.test(location.hostname)){fetch("https://audio.xunfengtw.com/api/owner-check",{credentials:"include"}).then(r=>r.json()).then(j=>{if(j&&j.owner){if(!unlocked())setUnlock(NOW()+30*864e5,"owner");applyLock()}else if(new URLSearchParams(location.search).get("m")==="owner")location.replace("https://xunfengtw.com/login?next="+encodeURIComponent(location.href))}).catch(()=>{})}
 $("cpwGo").addEventListener("click",async()=>{const v=($("cpw").value||"").replace(/\s/g,"").replace(/時$/,"");let x="";
  try{const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("xf-"+v));x=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("")}catch(e){}
  const t=NOW();if((LW&&x===LW.h)||[hourPillar(t),hourPillar(t-7200000),hourPillar(t+7200000)].includes(v)){setUnlock(new Date("2028-02-04T00:00:00+08:00").getTime(),LK||"live");applyLock();try{window.va&&window.va("event",{name:"card-unlock",data:{via:REF}})}catch(e){}}
