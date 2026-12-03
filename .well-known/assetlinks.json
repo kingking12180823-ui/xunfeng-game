@@ -1,0 +1,26 @@
+[
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.xunfengtw.qian",
+   "sha256_cert_fingerprints": [
+    "7D:1A:AA:BE:F1:04:CC:6C:BE:68:20:71:0F:7E:2A:46:75:B7:61:ED:32:35:E9:4D:FC:14:9E:18:7B:D3:33:F2"
+   ]
+  }
+ },
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.xunfengtw.liunian",
+   "sha256_cert_fingerprints": [
+    "1C:8A:2B:53:92:AD:74:3F:27:01:16:01:94:41:08:3D:88:D8:26:5C:3A:59:12:1E:45:64:74:D1:B7:10:4F:59"
+   ]
+  }
+ }
+]
