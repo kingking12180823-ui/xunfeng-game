@@ -135,9 +135,9 @@ ${owner ? aiBox(k) : ''}</div>`;
 }
 
 // 站長專用：AI 討論這張盤
-const aiBox = (k) => `<div class="card noprint" style="border-color:#C9A24A;margin-top:16px"><h3 style="margin-top:0">🔒 站長 AI 討論盤面</h3>
+const aiBox = (k) => `<div class="card noprint" style="border-color:#C9A24A;margin-top:16px;padding:12px;max-width:100%;overflow:hidden"><h3 style="margin-top:0">🔒 站長 AI 討論盤面</h3>
 <p class="muted" style="margin-top:0">只有站長看得到。可以問：「三月適合開店嗎？」「幫我寫一段說給客人聽的話」「她的感情運哪個月最好？」</p>
-<div id="aiLog${k}" style="display:grid;gap:8px;margin-bottom:8px"></div>
+<div id="aiLog${k}" style="display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:8px;word-break:normal;overflow-wrap:anywhere"></div>
 <form onsubmit="return xfAi(event,${k})"><label class="muted" style="font-size:14px">用哪個 AI：<select id="aiP${k}"><option value="deepseek">DeepSeek</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="anthropic">Claude</option><option value="roundtable">多 AI 圓桌會診</option></select></label>
 <textarea id="aiQ${k}" rows="3" style="width:100%;box-sizing:border-box" placeholder="輸入你想討論的問題"></textarea>
 <button class="btn" style="margin-top:6px">送出</button></form></div>`;
@@ -157,7 +157,7 @@ ${persons.map((p, k) => reportHtml(buildReport(p), k, owner)).join('')}${owner ?
 }
 
 const aiScript = (id) => `<script>const XH={};async function xfAi(e,k){e.preventDefault();const q=document.getElementById('aiQ'+k),log=document.getElementById('aiLog'+k),t=q.value.trim();if(!t)return false;
-const h=XH[k]=XH[k]||[];h.push({role:'user',content:t});q.value='';const add=(c,w)=>{const d=document.createElement('div');d.style.cssText='white-space:pre-wrap;padding:10px;border-radius:10px;'+(w?'background:#2a2219':'background:#1e1a16;border:1px solid #3A2F22');d.textContent=c;log.appendChild(d);return d};
+const h=XH[k]=XH[k]||[];h.push({role:'user',content:t});q.value='';const add=(c,w)=>{const d=document.createElement('div');d.style.cssText='white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;padding:10px;border-radius:10px;'+(w?'background:#2a2219':'background:#1e1a16;border:1px solid #3A2F22');d.textContent=c;log.appendChild(d);return d};
 add(t,1);const w=add('思考中…');try{const r=await fetch('/liuyue/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:${JSON.stringify(id)},k,provider:document.getElementById('aiP'+k).value,messages:h})});const j=await r.json();w.textContent=j.text||('出錯了：'+(j.error||r.status));if(j.avail)document.querySelectorAll('select[id^=aiP] option').forEach(o=>{if(o.value!=='roundtable'&&!j.avail.includes(o.value))o.textContent=o.textContent.replace(/（未設定）$/,'')+'（未設定）'});if(j.text)h.push({role:'assistant',content:j.text})}catch(x){w.textContent='連線失敗，再試一次'}return false}</script>`;
 
 function payForm(conf, params) {
