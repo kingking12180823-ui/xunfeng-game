@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/zhangjue-signup",
+      "destination": "/zhangjue-signup.html"
+    },
+    {
       "source": "/app",
       "destination": "/app/index.html"
     },
