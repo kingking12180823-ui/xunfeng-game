@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="copyright" content="© 巽風堪輿研究中心（風羿老師）版權所有。本程式、題庫、斷語規則與資料均受著作權保護；未經書面授權，禁止複製、改作、反組譯、散布、用於訓練或蒸餾任何模型。"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>流年卡斷語試算（老師專用）</title>
 <style>body{margin:0;background:#0d0a07;color:#f3ead7;font-family:"Noto Serif TC",serif;word-break:keep-all}main{max-width:560px;margin:auto;padding:16px}
 h1{color:#e3b75c;font-size:22px}input,select,button{font:inherit;font-size:16px;padding:8px;border-radius:8px;border:1px solid #c9a24c;background:#1a140d;color:#f3ead7}
@@ -11,11 +11,13 @@ ul{margin:4px 0 0 18px;padding:0}</style></head><body><main>
 <p class="mute">輸入四柱（年、月、日、時；時不詳可空白）與性別，看新引擎的計分與斷語。</p>
 <div class="row"><input id="y" placeholder="年柱"><input id="m" placeholder="月柱"><input id="d" placeholder="日柱"><input id="h" placeholder="時柱"><select id="s"><option value="m">男</option><option value="f">女</option></select><button id="go">試算</button></div>
 <div id="out"></div></main>
-<script src="/bazi-engine.js"></script><script src="/xf-reading.js"></script>
+<script src="/bazi-engine.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-$("go").onclick=()=>{try{const P=[$("y").value.trim(),$("m").value.trim(),$("d").value.trim(),$("h").value.trim()||null];
-const o=XFReading.read(P,$("s").value),r=o.r,n=r.nat,W=XFBazi.WX;let h="";
+async function readRemote(pillars,sex){try{const r=await fetch("/api/reading",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pillars,sex})});if(!r.ok)return null;const j=await r.json();return j&&j.ok?j.o:null}catch(e){return null}}
+$("go").onclick=async()=>{try{const P=[$("y").value.trim(),$("m").value.trim(),$("d").value.trim(),$("h").value.trim()||null];
+const o=await readRemote(P,$("s").value);if(!o){$("out").innerHTML='<p>格式錯誤或連線異常，請輸入如「丙寅」的干支後再試。</p>';return}
+const r=o.r,n=r.nat,W=XFBazi.WX;let h="";
 h+='<div class="card"><h3>今年主軸（公開）</h3>'+o.axisLine+(o.special?'<p class="mute">※ 此盤結構特殊，建議請老師細批</p>':'')+'</div>';
 h+='<div class="card"><h3>本命五行分數</h3>'+W.map((w,e)=>w+" "+n.score[e]).join("　")+'<p class="mute">流年增減：'+W.map((w,e)=>w+(r.year.delta[e]>=0?"+":"")+r.year.delta[e]).join("　")+'</p></div>';
 h+='<div class="card"><h3>強弱與喜忌</h3>'+o.strength.lead+'<br>'+o.strength.xi+o.strength.ji+'<p class="mute">'+o.strength.xie+'</p></div>';

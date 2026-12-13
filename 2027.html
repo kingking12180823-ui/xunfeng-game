@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="copyright" content="© 巽風堪輿研究中心（風羿老師）版權所有。本程式、題庫、斷語規則與資料均受著作權保護；未經書面授權，禁止複製、改作、反組譯、散布、用於訓練或蒸餾任何模型。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>2027 丁未流年卡｜巽風堪輿研究中心</title>
 <meta name="description" content="輸入生日，30 秒看懂你的 2027 丁未年：日主劇本、感情家庭、生肖運、開運色、居家三動作與天赦日。風羿老師｜巽風堪輿研究中心">
@@ -15,7 +15,6 @@
 <script defer src="/qian-data.js"></script>
 <script src="/xf-core.js"></script>
 <script src="/bazi-engine.js"></script>
-<script src="/xf-reading.js"></script>
 <style>
 :root{--bg:#120e0b;--panel:#1e1712;--panel2:#2a2018;--line:#5e4528;--gold:#E3B75C;--gold2:#f3d28a;--ink:#F6EEDD;--mute:#B9A88C;--red:#B3261E;--red2:#d23b2f;
 --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--display:"LXGW WenKai TC","Noto Serif TC","Kaiti TC","DFKai-SB",serif;
@@ -357,7 +356,8 @@ if(HS.get("u")){fetch("/api/unlock?t="+encodeURIComponent(HS.get("u"))).then(r=>
   else $("err").textContent=j.reason==="expired"?"這個閱讀連結已過期，請到 LINE 再傳一次「流年卡解鎖」":"閱讀連結無效";
   try{history.replaceState(null,"",location.pathname+(REF?"#r="+encodeURIComponent(REF):""))}catch(e){}
   autoRun()}).catch(()=>autoRun())}
-$("f").addEventListener("submit",e=>{e.preventDefault();$("err").textContent="";
+async function readRemote(pillars,sex){try{const r=await fetch("/api/reading",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pillars,sex})});if(!r.ok)return null;const j=await r.json();return j&&j.ok?j.o:null}catch(e){return null}}
+$("f").addEventListener("submit",async e=>{e.preventDefault();$("err").textContent="";
  const v=$("bd").value;if(!v){$("err").textContent="請先選擇出生日期";return}
  let[y,m,d]=v.split("-").map(Number);if(y<1920||y>2026){$("err").textContent="請輸入 1920–2026 年之間的生日";return}
  const hv=$("hr").value,hk=hv===""?null:Number(hv);
@@ -380,7 +380,8 @@ $("f").addEventListener("submit",e=>{e.preventDefault();$("err").textContent="";
  const col=(lb,gz,c)=>'<div class="'+(c||"")+'"><small>'+lb+'</small><b>'+gz[0]+'</b><b>'+gz[1]+'</b></div>';
  $("rPillar").innerHTML=col("時柱",hz?hg+hz:"？？",hz?"":"na")+col("日柱",gan+zhi,"me")+col("月柱",mg+mz)+col("年柱",ygan+yzhi);
  const P4=[ygan+yzhi,mg+mz,gan+zhi,hz?hg+hz:null];
- const o=XFReading.read(P4,sex),R=o.r,XJ=XFBazi.xiji(R.nat);
+ const o=await readRemote(P4,sex);if(!o){$("err").textContent="網路連線異常，請稍後再試";return}
+ const R=o.r,XJ=XFBazi.xiji(R.nat);
  window._o=o;
  $("rTitle").textContent=gan+wx+"日主｜"+o.axisLine;
  $("rTags").innerHTML='<span class="tag">屬'+sx+'</span><span class="tag">日主'+(XJ.strong?"偏強":"偏弱")+'</span>'+(hz?'':'<span class="tag">時辰未填</span>')+(medge?'<span class="tag">生日逢節氣交界</span>':'');
