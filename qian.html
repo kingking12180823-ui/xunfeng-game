@@ -346,8 +346,10 @@ function hourPillars(){const t=NOW();return [hourPillar(t),hourPillar(t-7200000)
  else if(!canNow){$("gateMsg").innerHTML=lines(["2027 立春（2/4）開籤","現在可先看你的流年卡"]);$("go0").textContent="先看我的流年卡";$("go0").onclick=()=>location.href="/2027";
   // 老師在 LINE 開啟講座模式時，也顯示口令欄
   fetch("/api/lecture").then(r=>r.json()).then(j=>{if(j.on)pwGate()}).catch(()=>{})}
- if(pool.length&&ASKMODE){if(canNow)setAsk();else if(!needPw){$("gateMsg").innerHTML=lines(["問事籤於 2027 立春開放","講座學員可提前使用"])}}
- else if(pool.length&&canNow)$("goAsk").hidden=false;
+ // 問事籤：2026/12/14 天赦日起對所有人開放（流年籤仍為立春開籤）
+ const askNow=canNow||NOW()>=new Date("2026-12-14T00:00:00+08:00").getTime();
+ if(pool.length&&ASKMODE){if(askNow)setAsk();else if(!needPw){$("gateMsg").innerHTML=lines(["問事籤於 12/14 天赦日開放","講座學員可提前使用"])}}
+ else if(pool.length&&askNow)$("goAsk").hidden=false;
  if(OWN){$("gateMsg").innerHTML=lines(["站長模式","不限時間、不限次數"]);$("goAsk").hidden=true;$("pwBox").hidden=true;$("go0").textContent="誠心求籤";$("go0").onclick=null}
  show(0)}
 $("go0").addEventListener("click",()=>{if($("go0").onclick)return;amb(true);show(5)});
