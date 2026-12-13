@@ -1,7 +1,7 @@
 // 流月詳批（系統版）推算：沿用 api/_liuyue.js（老師複核用）的算法，改為 Workers 可用的 ES 模組
 import B from '../../bazi-engine.js';
 import C from '../../bazi-calendar.js';
-import R from '../../xf-reading.js';
+import R from '../../api/_reading-lib.js';
 
 const GAN = "甲乙丙丁戊己庚辛壬癸", ZHI = "子丑寅卯辰巳午未申酉戌亥";
 const GWX = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], ZWX = [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4];

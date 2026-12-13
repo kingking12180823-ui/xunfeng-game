@@ -1,7 +1,7 @@
 /* 巽風流年卡斷語 v1：依 bazi-engine 的計分結果，套用十神作用句型（黃教授外氣論命、鄭文堡十神類象）
  * 只寫傾向與建議，不做恐嚇式斷語、不寫疾病名稱與療效。 */
 (function (root) {
-  const B = root.XFBazi || (typeof require !== "undefined" ? require("./bazi-engine.js") : null);
+  const B = root.XFBazi || (typeof require !== "undefined" ? require("../bazi-engine.js") : null);
   const G = ["比劫", "食傷", "財星", "官殺", "印星"];
   const GS = ["比劫", "食傷", "財", "官殺", "印"];
   // 十神作用（外氣 → 本命）

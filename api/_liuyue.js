@@ -2,7 +2,7 @@
 const B = require("../bazi-engine.js");
 const C = require("../bazi-calendar.js");
 global.XFBazi = B;
-const R = require("../xf-reading.js");
+const R = require("./_reading-lib.js");
 
 const GAN = "甲乙丙丁戊己庚辛壬癸", ZHI = "子丑寅卯辰巳午未申酉戌亥";
 const GWX = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], ZWX = [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4];
