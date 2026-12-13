@@ -25,6 +25,42 @@ const md = d => `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 const score = v => Math.max(-2, Math.min(2, Math.round(v / 2.5) / 2));
 const sym = s => s >= 1 ? "◎ 好" : s > 0 ? "○ 平偏吉" : s === 0 ? "― 平" : s > -1.5 ? "☆ 平偏糟" : "★ 糟";
 
+// ===== 白話層：給客人看得懂 =====
+const PN = { 比劫: "朋友同輩", 食傷: "表現與口才", 財星: "錢財", 官殺: "工作壓力", 印星: "貴人靠山" };
+// [事件, 比喻]，依「增／減」與「對你有利／不利」
+const PLAIN = {
+  比劫: { up: { g: ["朋友、同事會幫你一把，自己也比較有底氣", "一個人搬重物，旁邊有人搭把手"], b: ["身邊競爭的人變多，人情開銷、合夥分錢容易起摩擦", "本來就擠的電梯，又進來一群人"] },
+          dn: { g: ["少了跟人搶的壓力，做事比較順", "擠的電梯走掉一些人，終於能轉身"], b: ["體力和自信偏弱，容易覺得孤軍奮戰", "一個人扛東西，幫手又走了"] } },
+  食傷: { up: { g: ["點子多、表現好，說話做事有人聽", "水庫滿了開閘放水，壓力有了出口"], b: ["說太多、做太多，容易累，也容易說錯話", "手機電量不多，還同時開一堆程式"] },
+          dn: { g: ["少說多做，專心把手上的事做好", "關掉多餘的程式，手機反而跑得順"], b: ["想法卡住、表達不順，心裡悶", "水管堵住，水出不去"] } },
+  財星: { up: { g: ["有賺錢、接案的機會，努力看得到回報", "田裡的作物熟了，可以收成"], b: ["看起來有錢賺，但花費、應酬也多，容易左手進右手出", "桌上菜很多，胃口卻不好，吃多了反而不舒服"] },
+          dn: { g: ["物質誘惑少，花錢比較節制", "少逛街，錢包自然守得住"], b: ["收入偏緊，留意破財和不必要的支出", "水龍頭水量變小，水桶要省著用"] } },
+  官殺: { up: { g: ["有人給你機會和舞台，壓力也是升級的磨練", "教練加重訓練，練完功力會上一層"], b: ["工作壓力、考核、上司要求變多，容易累或遇到是非", "背包已經很重，又被塞進幾塊石頭"] },
+          dn: { g: ["束縛少了，比較能照自己的步調做事", "卸下背包裡多餘的石頭"], b: ["少了目標和規範，容易鬆散、提不起勁", "沒有鬧鐘，早上就容易睡過頭"] } },
+  印星: { up: { g: ["貴人、長輩、靠山出現，適合進修、考證照、辦文書", "冷天有人幫你披上外套"], b: ["想太多、太依賴別人，行動慢半拍", "外套穿太多，熱得走不動"] },
+          dn: { g: ["少些顧慮，做決定比較果斷", "脫掉太厚的外套，動作輕快"], b: ["判斷容易失準，簽約、文件要多看兩遍", "出門忘了帶地圖，容易走錯路"] } }
+};
+const verdict = s => s >= 1 ? "好" : s > 0 ? "偏吉" : s === 0 ? "平" : s > -1.5 ? "偏糟" : "糟";
+// 吉凶比率：由計算值換算，不給「各半」的模糊答案
+function ratio(v) {
+  if (Math.abs(v) < 0.05) return { g: 50, x: 50, flat: true };
+  let g = Math.round(Math.max(10, Math.min(90, 50 + v * 6)) / 5) * 5;
+  if (g === 50) g = v > 0 ? 55 : 45;
+  return { g, x: 100 - g };
+}
+function plainOf(dg, W, d, v, s) {
+  const es = [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.25).sort((a, b) => Math.abs(d[b] * W[b]) - Math.abs(d[a] * W[a]));
+  const R_ = ratio(v);
+  const items = es.slice(0, 2).map(e => { const g = B.groupOf(dg, e), good = d[e] * W[e] > 0; const t = PLAIN[g][d[e] > 0 ? "up" : "dn"][good ? "g" : "b"]; return { e, g, good, ev: t[0], an: t[1] }; });
+  if (!items.length) return { R: R_, head: "平順：這段時間外來的氣對你沒有明顯作用，照原本步調即可", an: "像無風的湖面，沒有浪，也沒有推力", short: "平順，照原步調" };
+  // 有變化但正負剛好抵消：以影響最大的那股氣定吉凶，不給「各半」
+  if (R_.flat) { R_.g = items[0].good ? 55 : 45; R_.x = 100 - R_.g; R_.flat = false; }
+  const vd = s === 0 ? (R_.g > 50 ? "平偏吉" : "平偏糟") : verdict(s);
+  const head = `${vd}（吉${R_.g}／凶${R_.x}）：${items.map(x => x.ev).join("；")}`;
+  const an = `就像${items[0].an}。${items[0].good ? "這股變化正是你需要的，所以算吉" : "這股變化不是你需要的，所以算凶"}`;
+  return { R: R_, head, an, short: `${vd}，${items[0].ev.split("，")[0]}` };
+}
+
 function half(nat, dg, W, chars, labels) {
   const o = B.outer(nat, chars);
   const es = [0, 1, 2, 3, 4], d = o.delta;
@@ -51,7 +87,8 @@ function half(nat, dg, W, chars, labels) {
     hurt: hurt.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     gain: gain.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     jq: d[top] > 0.25 ? `${WXN[top]}・${gp(top)}` : "—（氣散）",
-    v: Math.round(v * 10) / 10, s, sym: sym(s),
+    v: Math.round(v * 10) / 10, s, sym: sym(s), plain: plainOf(dg, W, d, v, s),
+    calc: [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.01).map(e => `${WXN[e]}${d[e] > 0 ? "+" : ""}${Math.round(d[e] * 100) / 100}×(${W[e]})`).join("　＋　") + `　＝ ${Math.round(v * 10) / 10}　→ ÷5 取到 0.5 ＝ ${s}`,
     main: rels[0] ? rels[0].t : "", mainD: rels[0] ? rels[0].d : "",
     lines,
     notes: o.notes.map(x => x.t === "合" ? `${x.a}合${x.b}（${x.pos}，合而不化，各減半）` : x.t === "新" ? `${x.a}為本命所缺之${WXN[x.e]}` : `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`).join("、")
@@ -73,10 +110,29 @@ function compute(inp) {
     const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), "大運支"]);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
-    return { i, gz, from: md(jie[i]), to: md(jie[i + 1]), yun: y.gz, S, Z, zr, key: B.KEY_MONTHS.includes(i) };
+    const both = S.s + Z.s;
+    const adv = S.s >= 0 && Z.s >= 0 ? (both > 0 ? "這個月可以積極一點，該推的事就推。" : "這個月平穩，照原本計畫走。") : S.s < 0 && Z.s < 0 ? "這個月宜守不宜攻，重要的決定、簽約、大筆花費盡量往後挪。" : `前後半個月不一樣，重要的事安排在${S.s > Z.s ? "上半月" : "下半月"}比較好。`;
+    const tell = `國曆 ${md(jie[i])}～${md(jie[i + 1])}：上半月${S.plain.short}；下半月${Z.plain.short}。${adv}`;
+    return { i, gz, from: md(jie[i]), to: md(jie[i + 1]), yun: y.gz, S, Z, zr, key: B.KEY_MONTHS.includes(i), tell };
   });
   const rd = R.read(P, inp.sex);
   const cur = yunAt(new Date(Date.UTC(YEAR, 6, 1)));
+  // 評分基準（給客人看）
+  const selfE = [0, 1, 2, 3, 4].filter(e => ["比劫", "印星"].includes(B.groupOf(dg, e)));
+  const selfSum = selfE.reduce((a, e) => a + nat.score[e], 0), otherSum = nat.score.reduce((a, b) => a + b, 0) - selfSum;
+  const basis = {
+    strong: XJ.strong, selfSum, otherSum,
+    selfTxt: selfE.map(e => `${WXN[e]}（${PN[B.groupOf(dg, e)]}）${nat.score[e]}分`).join("＋"),
+    weights: [0, 1, 2, 3, 4].map(e => ({ w: WXN[e], g: B.groupOf(dg, e), pn: PN[B.groupOf(dg, e)], k: W[e] })).sort((a, b) => b.k - a.k),
+    natPlain: XJ.strong
+      ? "你本身的力量偏強，像電量滿格的手機：最需要的是把電用出去（表現、賺錢、承擔責任），最怕再一直充電（同類競爭、靠山太多）。"
+      : "你本身的力量偏弱，像電量偏低的手機：最需要的是充電（貴人、朋友幫忙），最怕同時開太多程式（花錢、表現、壓力一起來）。"
+  };
+  const yv = B.judge(nat, rd.r.year.delta), ys = score(yv), yp = plainOf(dg, W, rd.r.year.delta, yv, ys);
+  const halves = []; months.forEach(m => { halves.push({ m, h: "上半月", s: m.S.v }); halves.push({ m, h: "下半月", s: m.Z.v }); });
+  const best = halves.slice().sort((a, b) => b.s - a.s).slice(0, 2), worst = halves.slice().sort((a, b) => a.s - b.s).slice(0, 2);
+  const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;
+  const yearTell = `整年來看，${yp.head}。${basis.natPlain.split("：")[0]}。全年最好的時段是${best.map(nm).join("、")}；最要小心的是${worst.map(nm).join("、")}。`;
   return {
     input: inp, pillars: P,
     lunar: `${lun.leap ? "閏" : ""}${lun.month}月${lun.day}日`,
@@ -85,6 +141,7 @@ function compute(inp) {
     strong: XJ.strong, xi: XJ.xi.map(e => WXN[e] + "（" + B.groupOf(dg, e) + "）"), ji: XJ.ji.map(e => WXN[e] + "（" + B.groupOf(dg, e) + "）"),
     special: !!nat.special,
     dayun: { text: DY.text, start: DY.start.toISOString().slice(0, 10), forward: DY.forward, seq: DY.seq.slice(0, 9).map(s => ({ gz: s.gz, from: s.from, to: s.to, age: s.age, ss: shishen(dg, s.gz[0]) + "／" + shishen(dg, s.gz[1]) })), cur: cur.gz },
+    basis, yearPlain: yp, yearTell, yearScore: ys,
     year: { axis: rd.axisLine, lead: rd.strength.lead, xi: rd.strength.xi, ji: rd.strength.ji, xie: rd.strength.xie, main: rd.main ? rd.main.d : "", ss: shishen(dg, "丁") + "／" + shishen(dg, "未") },
     months
   };

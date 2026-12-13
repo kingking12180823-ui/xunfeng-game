@@ -24,6 +24,7 @@ th{background:var(--panel2);color:var(--gold);white-space:nowrap}
 .h{padding:10px 12px;border-top:1px solid var(--line)}.h+.h{border-left:1px solid var(--line)}
 .h .t{color:var(--gold);font-weight:700}.sc{float:right;font-weight:700}
 .h ul{margin:4px 0;padding-left:1.2em}.h li{margin:2px 0}
+.tell{background:rgba(227,183,92,.08);border-top:1px dashed var(--line)}.tell p{margin:4px 0 0}.cp{font-size:13px;padding:2px 8px}details{margin-top:4px}summary{cursor:pointer}
 .good{color:var(--ok)}.bad{color:#f08a80}
 @media print{body{background:#fff;color:#000}.card,.m,.m>.hd{background:#fff}th{background:#eee;color:#000}form,.noprint{display:none}}
 </style>
@@ -75,18 +76,34 @@ function render(r){
  <p style="margin:4px 0">日主${r.strong?"偏強":"偏弱"}　喜：${r.xi.join("、")}　忌：${r.ji.join("、")}${r.special?'　<span class="err">結構特殊，需人工判斷</span>':""}</p></div>`;
  h+=`<div class="card"><h2>大運</h2><p style="margin:0 0 6px">${esc(r.dayun.text)}（${r.dayun.forward?"順":"逆"}行，起運 ${r.dayun.start}）　丁未年行運：<b>${r.dayun.cur}</b></p>
  <table><tr>${r.dayun.seq.map(s=>`<th>${s.gz}</th>`).join("")}</tr><tr>${r.dayun.seq.map(s=>`<td>${s.from}–${s.to}<br>${s.age}歲<br>${s.ss}</td>`).join("")}</tr></table></div>`;
- h+=`<div class="card"><h2>丁未流年（${esc(r.year.ss)}）</h2><p style="margin:0"><b>${esc(r.year.axis)}</b>：${esc(r.year.main)}</p>
- <p style="margin:4px 0">${esc(r.year.lead)}</p><p style="margin:4px 0">${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></div>`;
+ const B_=r.basis,Y=r.yearPlain;
+ h+=`<div class="card"><h2>評分是怎麼來的（可給客人看）</h2>
+ <p style="margin:0 0 6px"><b>第一步：看你本身的力量。</b>把八字裡每個字依五行計分（陽的字 2 分、陰的字 1 分），再把「幫你的」（${esc(B_.selfTxt)}，共 ${B_.selfSum} 分）跟「消耗你的」（共 ${B_.otherSum} 分）相比，結果是<b>${B_.strong?"偏強":"偏弱"}</b>。</p>
+ <p style="margin:0 0 6px">${esc(B_.natPlain)}</p>
+ <p style="margin:0 0 6px"><b>第二步：定出你喜歡、怕的五行（生抑洩扶）。</b>太強的要洩、要壓；太弱的要補、要扶。所以每一種五行對你的「加權」是：</p>
+ <table><tr>${B_.weights.map(x=>`<th>${x.w}・${x.pn}</th>`).join("")}</tr><tr>${B_.weights.map(x=>`<td class="${x.k>0?"good":"bad"}">${x.k>0?"喜，+":"忌，"}${x.k}</td>`).join("")}</tr></table>
+ <p style="margin:6px 0 6px"><b>第三步：每半個月算一次。</b>把那半個月進來的字（當月的干支、丁未年的氣、你的大運）放進八字，看每種五行變多或變少多少，再乘上上面的加權後加總。喜的變多、忌的變少就是正分；反過來就是負分。</p>
+ <p style="margin:0"><b>第四步：換成分數與吉凶比率。</b>加總值除以 5，取到 0.5，最高 +2、最低 -2：+2 好、+0.5 偏吉、0 平、-0.5～-1 偏糟、-1.5 以下糟。吉凶比率＝50＋加總值×6（介於 10～90），例如加總 +3.5 就是吉 70／凶 30。</p></div>`;
+ h+=`<div class="card"><h2>丁未流年總評</h2><p style="margin:0"><b>${esc(Y.head)}</b></p><p style="margin:4px 0">${esc(Y.an)}</p>
+ <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell)}</p></div>
+ <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
  const H=(lab,x)=>`<div class="h"><span class="sc ${x.s>0?"good":x.s<0?"bad":""}">${x.sym}（${x.s}）</span><div class="t">${lab}</div>
+  <p style="margin:4px 0"><b>${esc(x.plain.head)}</b></p>
+  <p style="margin:4px 0">${esc(x.plain.an)}</p>
+  <details><summary class="mute">術語依據</summary>
   <div class="mute">外氣：${esc(x.chars)}</div>
-  <div>受傷：${esc(x.hurt)}　得利：${esc(x.gain)}　集氣：${esc(x.jq)}</div>
-  ${x.main?`<div style="margin-top:4px"><b>${esc(x.main)}</b>：${esc(x.mainD)}</div>`:""}
+  <div>變弱：${esc(x.hurt)}　變強：${esc(x.gain)}　氣聚在：${esc(x.jq)}</div>
+  ${x.main?`<div style="margin-top:4px">${esc(x.main)}：${esc(x.mainD)}</div>`:""}
   <ul>${x.lines.map(l=>`<li class="${/合喜用/.test(l)?"good":"bad"}">${esc(l)}</li>`).join("")}</ul>
-  <div class="mute">作用：${esc(x.notes)}</div></div>`;
- h+=r.months.map(m=>`<div class="m"><div class="hd"><b>${m.gz}月　${m.from}–${m.to}${m.key?'<span class="key">無年氣・重點月</span>':""}</b><span class="mute">大運 ${m.yun}</span></div>
-  <div class="halves">${H("上半月（天干）",m.S)}${H("下半月（地支）",m.Z)}</div>
-  ${m.zr.length?`<div class="h">${m.zr.map(esc).join("<br>")}</div>`:""}</div>`).join("");
+  <div class="mute">作用：${esc(x.notes)}</div>
+  <div class="mute">計分：${esc(x.calc)}</div></details></div>`;
+ h+=r.months.map(m=>`<div class="m"><div class="hd"><b>國曆 ${m.from}～${m.to}（${m.gz}月）${m.key?'<span class="key">重點月</span>':""}</b><span class="mute">大運 ${m.yun}</span></div>
+  <div class="halves">${H("上半月",m.S)}${H("下半月",m.Z)}</div>
+  ${m.zr.length?`<div class="h">${m.zr.map(esc).join("<br>")}</div>`:""}
+  <div class="h tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell)}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div>`).join("");
  h+=`<p class="mute">分數為生抑洩扶換算（-2～+2），僅供老師複核手批參考。</p>`;
- $("out").innerHTML=h}
+ $("out").innerHTML=h;
+ document.querySelectorAll(".cp").forEach(b=>b.onclick=async()=>{const t=b.parentElement.querySelector("p").innerText;try{await navigator.clipboard.writeText(t);b.textContent="已複製"}catch(e){b.textContent="請長按文字複製"}})}
+window.addEventListener("beforeprint",()=>document.querySelectorAll("details").forEach(d=>d.open=true));
 </script>
 </body></html>
