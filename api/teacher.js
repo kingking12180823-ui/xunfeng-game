@@ -11,6 +11,6 @@ module.exports = async function handler(req, res) {
   if (!m || !/^[mf]$/.test(q.s || "")) { res.status(400).json({ ok: false, reason: "input" }); return; }
   const hour = q.h === "" || q.h == null ? null : Math.max(0, Math.min(23, +q.h));
   try {
-    res.status(200).json({ ok: true, r: compute({ y: +m[1], m: +m[2], d: +m[3], hour, minute: Math.max(0, Math.min(59, +(q.mi || 0))), sex: q.s, year: /^\d{4}$/.test(q.y || "") ? Math.max(1900, Math.min(2100, +q.y)) : 2027 }) });
+    res.status(200).json({ ok: true, r: compute({ y: +m[1], m: +m[2], d: +m[3], hour, minute: Math.max(0, Math.min(59, +(q.mi || 0))), sex: q.s, lon: q.lon !== undefined && q.lon !== "" && isFinite(+q.lon) && +q.lon > 100 && +q.lon < 140 ? +q.lon : null, eot: q.eot === "1", place: String(q.pl || "").slice(0, 12), year: /^\d{4}$/.test(q.y || "") ? Math.max(1900, Math.min(2100, +q.y)) : 2027 }) });
   } catch (e) { res.status(500).json({ ok: false, reason: String(e.message || e) }); }
 };

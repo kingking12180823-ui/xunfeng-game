@@ -114,7 +114,21 @@ function half(nat, dg, W, chars, labels, prot, wts) {
   };
 }
 
-function compute(inp) {
+// 真太陽時（老師詳批頁專用）：經度每差 1 度 4 分鐘（以東經 120 度為準），可加均時差
+function solarize(inp) {
+  if (inp.lon == null || inp.hour == null) return { inp, solar: null };
+  const t0 = Date.UTC(inp.y, inp.m - 1, inp.d, inp.hour, inp.minute || 0);
+  const lonMin = (inp.lon - 120) * 4;
+  let eot = 0;
+  if (inp.eot) { const N = Math.floor((t0 - Date.UTC(inp.y, 0, 0)) / 864e5), b = 2 * Math.PI * (N - 81) / 365; eot = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b); }
+  const t = new Date(t0 + Math.round((lonMin + eot) * 60) * 1000);
+  const hm = (h, m) => String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+  const solar = { place: inp.place || "", lon: inp.lon, lonMin: Math.round(lonMin * 10) / 10, eot: Math.round(eot * 10) / 10, clock: `${inp.y}/${inp.m}/${inp.d} ${hm(inp.hour, inp.minute || 0)}`, sun: `${t.getUTCFullYear()}/${t.getUTCMonth() + 1}/${t.getUTCDate()} ${hm(t.getUTCHours(), t.getUTCMinutes())}` };
+  return { inp: Object.assign({}, inp, { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), hour: t.getUTCHours(), minute: t.getUTCMinutes() }), solar };
+}
+
+function compute(inp0) {
+  const SZ = solarize(inp0), inp = SZ.inp;
   const YEAR = inp.year || 2027, YGZ = B.yearGZ(YEAR), KM = B.keyMonths(YGZ);
   const PR = C.pillars(inp.y, inp.m, inp.d, inp.hour, inp.minute || 0), P = PR.pillars;
   const DY = C.dayun(inp.y, inp.m, inp.d, inp.hour == null ? 12 : inp.hour, inp.sex, inp.minute || 0);
@@ -162,7 +176,7 @@ function compute(inp) {
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;
   const yearTell = `整年來看，${yp.head}。${basis.natPlain.split("：")[0]}。全年最好的時段是${best.map(nm).join("、")}；最要小心的是${worst.map(nm).join("、")}。`;
   return {
-    input: inp, Y: YEAR, ygz: YGZ, pillars: P, dst: !!PR.dst,
+    input: inp, solar: SZ.solar, Y: YEAR, ygz: YGZ, pillars: P, dst: !!PR.dst,
     lunar: `${lun.leap ? "閏" : ""}${lun.month}月${lun.day}日`,
     tenGods: P.map(p => p ? [shishen(dg, p[0]), shishen(dg, p[1])] : null),
     score: WXN.map((w, e) => ({ w, g: B.groupOf(dg, e), s: nat.score[e] })),
