@@ -48,7 +48,7 @@ function ratio(v) {
   if (g === 50) g = v > 0 ? 55 : 45;
   return { g, x: 100 - g };
 }
-function plainOf(dg, W, d, v, s) {
+function plainOf(dg, W, d, v, s, prot) {
   const es = [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.25).sort((a, b) => Math.abs(d[b] * W[b]) - Math.abs(d[a] * W[a]));
   const R_ = ratio(v);
   const items = es.slice(0, 2).map(e => { const g = B.groupOf(dg, e), good = d[e] * W[e] > 0; const t = PLAIN[g][d[e] > 0 ? "up" : "dn"][good ? "g" : "b"]; return { e, g, good, ev: t[0], an: t[1] }; });
@@ -57,11 +57,13 @@ function plainOf(dg, W, d, v, s) {
   if (R_.flat) { R_.g = items[0].good ? 55 : 45; R_.x = 100 - R_.g; R_.flat = false; }
   const vd = s === 0 ? (R_.g > 50 ? "平偏吉" : "平偏糟") : verdict(s);
   const head = `${vd}（吉${R_.g}／凶${R_.x}）：${items.map(x => x.ev).join("；")}`;
-  const an = `就像${items[0].an}。${items[0].good ? "這股變化正是你需要的，所以算吉" : "這股變化不是你需要的，所以算凶"}`;
+  let an = `就像${items[0].an}。${items[0].good ? "這股變化正是你需要的，所以算吉" : "這股變化不是你需要的，所以算凶"}`;
+  // 司螢居士：天干有食傷、印星，是遇事時的保護力量
+  if (!items[0].good && items[0].g === "官殺" && prot && prot.length) an += `。好在你命中天干有${prot.map(g => g === "印星" ? "貴人靠山" : "真本事").join("和")}可以擋，事情不至於失控`;
   return { R: R_, head, an, short: `${vd}，${items[0].ev.split("，")[0]}` };
 }
 
-function half(nat, dg, W, chars, labels) {
+function half(nat, dg, W, chars, labels, prot) {
   const o = B.outer(nat, chars);
   const es = [0, 1, 2, 3, 4], d = o.delta;
   const gp = e => B.groupOf(dg, e);
@@ -87,7 +89,7 @@ function half(nat, dg, W, chars, labels) {
     hurt: hurt.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     gain: gain.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     jq: d[top] > 0.25 ? `${WXN[top]}・${gp(top)}` : "—（氣散）",
-    v: Math.round(v * 10) / 10, s, sym: sym(s), plain: plainOf(dg, W, d, v, s),
+    v: Math.round(v * 10) / 10, s, sym: sym(s), plain: plainOf(dg, W, d, v, s, prot),
     calc: [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.01).map(e => `${WXN[e]}${d[e] > 0 ? "+" : ""}${Math.round(d[e] * 100) / 100}×(${W[e]})`).join("　＋　") + `　＝ ${Math.round(v * 10) / 10}　→ ÷5 取到 0.5 ＝ ${s}`,
     main: rels[0] ? rels[0].t : "", mainD: rels[0] ? rels[0].d : "",
     lines,
@@ -104,10 +106,12 @@ function compute(inp) {
   jie.push(C.fromJd(C.jieJd(YEAR + 1, 0)));
   const yunAt = dt => { let cur = null; DY.seq.forEach((s, i) => { const st = i === 0 ? DY.start.getTime() : Date.UTC(s.from, DY.start.getUTCMonth(), DY.start.getUTCDate()); if (dt.getTime() >= st) cur = s; }); return cur || DY.seq[0]; };
   const natZ = P.map(p => p ? p[1] : null);
+  // 天干的食傷、印星（不含日主）＝遇凶時的保護力量（司螢居士）
+  const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
   const months = B.MONTHS2027.map((gz, i) => {
     const q = B.qiOf("丁未", i), y = yunAt(jie[i]);
-    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), "大運干"]);
-    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), "大運支"]);
+    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), "大運干"], prot);
+    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), "大運支"], prot);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
     const both = S.s + Z.s;
@@ -128,7 +132,7 @@ function compute(inp) {
       ? "你本身的力量偏強，像電量滿格的手機：最需要的是把電用出去（表現、賺錢、承擔責任），最怕再一直充電（同類競爭、靠山太多）。"
       : "你本身的力量偏弱，像電量偏低的手機：最需要的是充電（貴人、朋友幫忙），最怕同時開太多程式（花錢、表現、壓力一起來）。"
   };
-  const yv = B.judge(nat, rd.r.year.delta), ys = score(yv), yp = plainOf(dg, W, rd.r.year.delta, yv, ys);
+  const yv = B.judge(nat, rd.r.year.delta), ys = score(yv), yp = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
   const halves = []; months.forEach(m => { halves.push({ m, h: "上半月", s: m.S.v }); halves.push({ m, h: "下半月", s: m.Z.v }); });
   const best = halves.slice().sort((a, b) => b.s - a.s).slice(0, 2), worst = halves.slice().sort((a, b) => a.s - b.s).slice(0, 2);
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;

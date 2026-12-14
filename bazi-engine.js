@@ -157,10 +157,22 @@
     申: "申,申,申,申,,,申,申酉,申酉,申酉,申酉,申酉", 酉: "申酉,申酉,申酉,申酉,酉,,,酉,酉戌,酉戌,酉戌,酉戌",
     戌: "酉戌,酉戌,酉戌,酉,酉,,,,戌,戌亥,戌亥,戌亥", 亥: "戌亥,戌亥,戌亥,亥,亥,亥,,,,亥,子亥,子亥"
   };
-  const qiOf = (yearGZ, mi) => ({ gan: QI_GAN[yearGZ[0]].split(",")[mi].split(""), zhi: QI_ZHI[yearGZ[1]].split(",")[mi].split("") });
+  // 司螢居士修正（《八字洩天機》，翁良杰〈司螢進氣公理〉引述並經個案驗證）：
+  // 陰干、陰支的進氣點與其陽干、陽支相同，即比表上提早一個月進氣
+  // （例：乙丑年乙木起於甲申月而非乙酉月；丁卯年卯支起於壬寅月而非癸卯月）。
+  const YIN_G = "乙丁己辛癸", YIN_Z = "丑卯巳未酉亥";
+  function siying(row, ch) {
+    const m = row.split(",");
+    if (!(YIN_G + YIN_Z).includes(ch)) return m;
+    const out = m.slice();
+    for (let i = 1; i < 12; i++) if (m[i].includes(ch) && !m[i - 1].includes(ch)) out[i - 1] = m[i - 1] + ch;
+    return out;
+  }
+  const qiOf = (yearGZ, mi) => ({ gan: siying(QI_GAN[yearGZ[0]], yearGZ[0])[mi].split(""), zhi: siying(QI_ZHI[yearGZ[1]], yearGZ[1])[mi].split("") });
   const QI2027 = Array.from({ length: 12 }, (_, i) => { const q = qiOf("丁未", i); return q.gan.concat(q.zhi); });
   const MONTHS2027 = ["壬寅", "癸卯", "甲辰", "乙巳", "丙午", "丁未", "戊申", "己酉", "庚戌", "辛亥", "壬子", "癸丑"];
-  const KEY_MONTHS = [1, 2, 3, 4]; // 卯辰巳午：無年干支進氣，等同流年
+  // 無年干支進氣的月份，流月力量等同流年（胡一鳴）；依司螢修正後丁未年為卯、辰、巳三個月
+  const KEY_MONTHS = QI2027.map((q, i) => q.length ? -1 : i).filter(i => i >= 0);
 
   // 生抑洩扶：日主（比劫＋印）強者喜食傷洩、財耗、官殺抑；弱者喜印生、比劫扶
   function weights(nat) {

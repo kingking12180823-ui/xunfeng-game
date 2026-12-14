@@ -98,7 +98,7 @@ function render(r){
   <div class="mute">作用：${esc(x.notes)}</div>
   <div class="mute">計分：${esc(x.calc)}</div></details></div>`;
  h+=r.months.map(m=>`<div class="m"><div class="hd"><b>國曆 ${m.from}～${m.to}（${m.gz}月）${m.key?'<span class="key">重點月</span>':""}</b><span class="mute">大運 ${m.yun}</span></div>
-  <div class="halves">${H("上半月",m.S)}${H("下半月",m.Z)}</div>
+  <div class="halves">${H("上半月・天干（事情在明處）",m.S)}${H("下半月・地支（暗中、出其不意）",m.Z)}</div>
   ${m.zr.length?`<div class="h">${m.zr.map(esc).join("<br>")}</div>`:""}
   <div class="h tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell)}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div>`).join("");
  h+=`<p class="mute">分數為生抑洩扶換算（-2～+2），僅供老師複核手批參考。</p>`;
