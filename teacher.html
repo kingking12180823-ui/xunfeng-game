@@ -26,6 +26,30 @@ th{background:var(--panel2);color:var(--gold);white-space:nowrap}
 .h ul{margin:4px 0;padding-left:1.2em}.h li{margin:2px 0}
 .tell{background:rgba(227,183,92,.08);border-top:1px dashed var(--line)}.tell p{margin:4px 0 0}.cp{font-size:13px;padding:2px 8px}details{margin-top:4px}summary{cursor:pointer}
 .good{color:var(--ok)}.bad{color:#f08a80}
+/* v2 版面：區塊分明、手機不溢出 */
+main{padding:12px 12px 40px}
+.card{padding:14px 14px 16px;margin:16px 0;border-radius:14px}
+.card>h2{display:flex;align-items:center;gap:8px;font-size:18px;margin:-2px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.card>h2:before{content:"";width:4px;height:18px;background:var(--gold);border-radius:2px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:10px 0 0;font-size:15px}.kv dt{color:var(--mute);white-space:nowrap}.kv dd{margin:0}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;font-size:13px;line-height:1.45}
+.chip b{display:block;font-size:19px;color:var(--gold2);letter-spacing:2px}.chip.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset;background:rgba(227,183,92,.12)}
+.chip .tag{display:inline-block;margin-top:3px;font-size:11px;color:#2a1a08;background:var(--gold);border-radius:6px;padding:0 6px}
+.wx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.wx .chip{padding:7px 2px;font-size:12px;word-break:break-all}.wx .chip b{font-size:17px}.chips .chip,.nav a{min-width:0;word-break:break-all}
+.step{background:rgba(255,255,255,.025);border:1px solid rgba(94,69,40,.6);border-radius:10px;padding:10px 12px;margin:10px 0}
+.step>.n{display:inline-block;background:var(--gold);color:#2a1a08;font-weight:700;border-radius:6px;padding:0 8px;margin-right:6px;font-size:13px}
+.note{border-left:3px solid var(--gold);padding:6px 10px;margin:8px 0;background:rgba(227,183,92,.06);border-radius:0 8px 8px 0}
+.verdict{font-size:17px;font-weight:700;color:var(--gold2);margin:0 0 6px}
+.nav{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.nav a{text-decoration:none;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 2px;text-align:center;font-size:13px;line-height:1.3}
+.nav a b{display:block;font-size:15px}.nav a.g{border-color:var(--ok)}.nav a.r{border-color:#f08a80}
+.m{margin:18px 0;border-radius:14px;scroll-margin-top:10px}
+.m>.hd{padding:10px 14px}.m>.hd b{font-size:18px}
+.h{padding:12px 14px}.h .t{display:block;font-size:15px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px dashed var(--line)}
+.sc{float:none;display:inline-block;margin-bottom:4px;padding:1px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:14px}
+.zr{background:rgba(210,59,47,.08)}
+@media(max-width:720px){.h+.h{border-left:0}.halves .h+.h{border-top:2px solid var(--line)}h1{font-size:19px}.nav{grid-template-columns:repeat(4,1fr)}}
 @media print{body{background:#fff;color:#000}.card,.m,.m>.hd{background:#fff}th{background:#eee;color:#000}form,.noprint{display:none}}
 </style>
 </head>
@@ -78,27 +102,31 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();$("err").textConte
 function render(r){
  $("ttl").textContent=(r.ygz||"丁未")+"年（"+(r.Y||2027)+"）";
  const P=r.pillars,N=["年柱","月柱","日柱","時柱"];
- let h=`<div class="card"><h2>本命</h2><table><tr><th></th>${N.map(n=>`<th>${n}</th>`).join("")}</tr>
- <tr><th>干支</th>${P.map(p=>`<td style="font-size:18px">${p||"—"}</td>`).join("")}</tr>
- <tr><th>十神</th>${r.tenGods.map(t=>`<td>${t?t.join("／"):"—"}</td>`).join("")}</tr></table>
- <p style="margin:8px 0 0">國曆 ${r.input.y}/${r.input.m}/${r.input.d} ${r.input.hour==null?"時辰不詳":String(r.input.hour).padStart(2,"0")+":"+String(r.input.minute).padStart(2,"0")}　農曆 ${esc(r.lunar)}　${r.input.sex==="m"?"乾造":"坤造"}${r.dst?'　<span class="err">日光節約時間，已減 1 小時排盤</span>':""}</p>${r.solar?`<p style="margin:4px 0 0">真太陽時：鐘錶 ${esc(r.solar.clock)} → <b>${esc(r.solar.sun)}</b>（${esc(r.solar.place)} 東經 ${r.solar.lon}，經度 ${r.solar.lonMin>=0?"+":""}${r.solar.lonMin} 分${r.solar.eot?`、均時差 ${r.solar.eot>=0?"+":""}${r.solar.eot} 分`:""}）</p>`:""}
- <p style="margin:4px 0">五行分數：${r.score.map(x=>`${x.w}（${x.g}）${x.s}`).join("　")}</p>
- <p style="margin:4px 0">日主${r.strong?"偏強":"偏弱"}　喜：${r.xi.join("、")}　忌：${r.ji.join("、")}${r.special?'　<span class="err">結構特殊，需人工判斷</span>':""}</p></div>`;
- h+=`<div class="card"><h2>大運</h2><p style="margin:0 0 6px">${esc(r.dayun.text)}（${r.dayun.forward?"順":"逆"}行，起運 ${r.dayun.start}）　${r.ygz||"丁未"}年行運：<b>${r.dayun.cur}</b></p>
- <table><tr>${r.dayun.seq.map(s=>`<th>${s.gz}</th>`).join("")}</tr><tr>${r.dayun.seq.map(s=>`<td>${s.from}–${s.to}<br>${s.age}歲<br>${s.ss}</td>`).join("")}</tr></table></div>`;
+ let h=`<div class="card"><h2>本命</h2><div class="tw"><table><tr><th></th>${N.map(n=>`<th>${n}</th>`).join("")}</tr>
+ <tr><th>干支</th>${P.map(p=>`<td style="font-size:20px;letter-spacing:2px;color:var(--gold2)">${p||"—"}</td>`).join("")}</tr>
+ <tr><th>十神</th>${r.tenGods.map(t=>`<td>${t?t.join("<br>"):"—"}</td>`).join("")}</tr></table></div>
+ <dl class="kv"><dt>國曆</dt><dd>${r.input.y}/${r.input.m}/${r.input.d} ${r.input.hour==null?"時辰不詳":String(r.input.hour).padStart(2,"0")+":"+String(r.input.minute).padStart(2,"0")}　${r.input.sex==="m"?"乾造":"坤造"}</dd>
+ <dt>農曆</dt><dd>${esc(r.lunar)}</dd>
+ ${r.dst?'<dt>注意</dt><dd class="err">日光節約時間，已減 1 小時排盤</dd>':""}
+ ${r.solar?`<dt>真太陽時</dt><dd>鐘錶 ${esc(r.solar.clock)} → <b>${esc(r.solar.sun)}</b><br><span class="mute">${esc(r.solar.place)} 東經 ${r.solar.lon}｜經度 ${r.solar.lonMin>=0?"+":""}${r.solar.lonMin} 分${r.solar.eot?`｜均時差 ${r.solar.eot>=0?"+":""}${r.solar.eot} 分`:""}</span></dd>`:""}
+ <dt>強弱</dt><dd>日主<b>${r.strong?"偏強":"偏弱"}</b>${r.special?'　<span class="err">結構特殊，需人工判斷</span>':""}</dd>
+ <dt>喜</dt><dd class="good">${r.xi.join("、")}</dd><dt>忌</dt><dd class="bad">${r.ji.join("、")}</dd></dl>
+ <div class="wx" style="margin-top:12px">${r.score.map(x=>`<div class="chip"><b>${x.w}</b>${x.g}<br>${x.s} 分</div>`).join("")}</div></div>`;
+ h+=`<div class="card"><h2>大運</h2><p class="mute" style="margin:0 0 10px">${esc(r.dayun.text)}｜${r.dayun.forward?"順":"逆"}行｜起運 ${r.dayun.start}</p>
+ <div class="chips">${r.dayun.seq.map(s=>`<div class="chip${s.gz===r.dayun.cur?" on":""}"><b>${s.gz}</b>${s.from}–${s.to}<br>${s.age} 歲<br><span class="mute">${s.ss}</span>${s.gz===r.dayun.cur?`<br><span class="tag">${r.ygz||"丁未"}年行此運</span>`:""}</div>`).join("")}</div></div>`;
  const B_=r.basis,Y=r.yearPlain;
  h+=`<div class="card"><h2>評分是怎麼來的（可給客人看）</h2>
- <p style="margin:0 0 6px"><b>第一步：看你本身的力量。</b>把八字裡每個字依五行計分（陽的字 2 分、陰的字 1 分），再把「幫你的」（${esc(B_.selfTxt)}，共 ${B_.selfSum} 分）跟「消耗你的」（共 ${B_.otherSum} 分）相比，結果是<b>${B_.strong?"偏強":"偏弱"}</b>。</p>
- <p style="margin:0 0 6px">${esc(B_.natPlain)}</p>${B_.layerTxt ? `<p style="margin:0 0 6px">${esc(B_.layerTxt)}</p>` : ""}${B_.thTxt ? `<p style="margin:0 0 6px">${esc(B_.thTxt)}</p>` : ""}
- <p style="margin:0 0 6px"><b>第二步：定出你喜歡、怕的五行（生抑洩扶）。</b>太強的要洩、要壓；太弱的要補、要扶。所以每一種五行對你的「加權」是：</p>
- <table><tr>${B_.weights.map(x=>`<th>${x.w}・${x.pn}</th>`).join("")}</tr><tr>${B_.weights.map(x=>`<td class="${x.k>0?"good":"bad"}">${x.k>0?"喜，+":"忌，"}${x.k}</td>`).join("")}</tr></table>
- <p style="margin:6px 0 6px"><b>第三步：每半個月算一次。</b>把那半個月進來的字（當月的干支、${r.ygz||"丁未"}年的氣、你的大運）放進八字，看每種五行變多或變少多少，再乘上上面的加權後加總。喜的變多、忌的變少就是正分；反過來就是負分。</p>
- <p style="margin:0"><b>第四步：換成分數與吉凶比率。</b>加總值除以 5，取到 0.5，最高 +2、最低 -2：+2 好、+0.5 偏吉、0 平、-0.5～-1 偏糟、-1.5 以下糟。吉凶比率＝50＋加總值×6（介於 10～90），例如加總 +3.5 就是吉 70／凶 30。</p></div>`;
- h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p style="margin:0"><b>${esc(Y.head)}</b></p><p style="margin:4px 0">${esc(Y.an)}</p>
+ <div class="step"><span class="n">1</span><b>看你本身的力量</b><p style="margin:6px 0 0">把八字裡每個字依五行計分（陽的字 2 分、陰的字 1 分），「幫你的」（${esc(B_.selfTxt)}，共 ${B_.selfSum} 分）對「消耗你的」（共 ${B_.otherSum} 分），結果是<b>${B_.strong?"偏強":"偏弱"}</b>。</p>
+ <div class="note">${esc(B_.natPlain)}</div>${B_.layerTxt?`<div class="note">${esc(B_.layerTxt)}</div>`:""}${B_.thTxt?`<div class="note">${esc(B_.thTxt)}</div>`:""}</div>
+ <div class="step"><span class="n">2</span><b>定出喜歡、怕的五行（生抑洩扶＋調候）</b><p style="margin:6px 0 8px">太強的要洩、要壓；太弱的要補、要扶。每種五行的加權：</p>
+ <div class="wx">${B_.weights.map(x=>`<div class="chip"><b>${x.w}</b>${x.pn}<br><span class="${x.k>0?"good":"bad"}">${x.k>0?"喜 +":"忌 "}${Math.round(x.k*10)/10}</span></div>`).join("")}</div></div>
+ <div class="step"><span class="n">3</span><b>每半個月算一次</b><p style="margin:6px 0 0">把那半個月進來的字（當月干支、${r.ygz||"丁未"}年的氣、你的大運）放進八字，看每種五行變多或變少，乘上加權後加總。喜的變多、忌的變少就是正分。</p></div>
+ <div class="step"><span class="n">4</span><b>換成分數與吉凶比率</b><p style="margin:6px 0 0">加總÷5，取到 0.5，介於 -2～+2：+2 好、+0.5 偏吉、0 平、-0.5～-1 偏糟、-1.5 以下糟。吉凶比率＝50＋加總×6（10～90），例如加總 +3.5 就是吉 70／凶 30。</p></div></div>`;
+ h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p class="verdict">${esc(Y.head)}</p><p style="margin:4px 0">${esc(Y.an)}</p>
  <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell)}</p></div>
  <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
- const H=(lab,x)=>`<div class="h"><span class="sc ${x.s>0?"good":x.s<0?"bad":""}">${x.sym}（${x.s}）</span><div class="t">${lab}</div>
-  <p style="margin:4px 0"><b>${esc(x.plain.head)}</b></p>
+ const H=(lab,x)=>`<div class="h"><div class="t">${lab}</div><span class="sc ${x.s>0?"good":x.s<0?"bad":""}">${x.sym}（${x.s}）</span>
+  <p style="margin:4px 0;font-weight:700">${esc(x.plain.head)}</p>
   <p style="margin:4px 0">${esc(x.plain.an)}</p>
   <details><summary class="mute">術語依據</summary>
   <div class="mute">外氣：${esc(x.chars)}</div>
@@ -107,9 +135,10 @@ function render(r){
   <ul>${x.lines.map(l=>`<li class="${/合喜用/.test(l)?"good":"bad"}">${esc(l)}</li>`).join("")}</ul>
   <div class="mute">作用：${esc(x.notes)}</div>
   <div class="mute">計分：${esc(x.calc)}</div></details></div>`;
- h+=r.months.map(m=>`<div class="m"><div class="hd"><b>國曆 ${m.from}～${m.to}（${m.gz}月）${m.key?'<span class="key">重點月</span>':""}</b><span class="mute">大運 ${m.yun}</span></div>
+ h+=`<div class="card noprint"><h2>十二個月一覽</h2><div class="nav">${r.months.map((m,i)=>{const t=m.S.s+m.Z.s;return `<a href="#mo${i}" class="${t>0?"g":t<0?"r":""}"><b>${m.gz}</b>${m.from}<br>${m.S.sym.slice(0,1)} ${m.Z.sym.slice(0,1)}</a>`}).join("")}</div><p class="mute" style="margin:8px 0 0">上下兩個符號＝上半月、下半月；◎好 ○偏吉 ―平 ☆偏糟 ★糟。點月份直接跳過去。</p></div>`;
+ h+=r.months.map((m,i)=>`<div class="m" id="mo${i}"><div class="hd"><b>${m.gz}月　<span style="font-size:14px;color:var(--ink)">國曆 ${m.from}～${m.to}</span>${m.key?'<span class="key">重點月</span>':""}</b><span class="mute">大運 ${m.yun}</span></div>
   <div class="halves">${H("上半月・天干（事情在明處）",m.S)}${H("下半月・地支（暗中、出其不意）",m.Z)}</div>
-  ${m.zr.length?`<div class="h">${m.zr.map(esc).join("<br>")}</div>`:""}
+  ${m.zr.length?`<div class="h zr"><b>沖合提醒</b><br>${m.zr.map(esc).join("<br>")}</div>`:""}
   <div class="h tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell)}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div>`).join("");
  h+=`<p class="mute">分數為生抑洩扶換算（-2～+2），僅供老師複核手批參考。</p>`;
  $("out").innerHTML=h;
