@@ -73,15 +73,16 @@ function noteText(x) {
     case "拆合": return `${x.a}剋${x.pos}${x.b}，拆開原本的合${x.mate ? "，" + x.mate + "被放出來" : ""}`;
     case "一拍即合": return `原本隔開的${x.a}、${x.b}，因中間的字被帶走而相合`;
     case "放出": return `${x.pos}${x.a}脫離原本的合，重新作用`;
+    case "力量": return `${x.a}（${x.lab}）力量${Math.round(x.w * 10)}/10`;
     case "新": return `${x.a}為本命所缺之${WXN[x.e]}`;
     case "助": return `${x.a}助${WXN[x.e]}`;
     default: return `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`;
   }
 }
 
-function half(nat, dg, W, chars, labels, prot) {
+function half(nat, dg, W, chars, labels, prot, wts) {
   const L = B.GAN.includes(chars[0]) ? "G" : "Z"; W = B.weights(nat, L).w;
-  const o = B.outer(nat, chars, labels);
+  const o = B.outer(nat, chars, labels, wts);
   const es = [0, 1, 2, 3, 4], d = o.delta;
   const gp = e => B.groupOf(dg, e);
   const hurt = es.filter(e => d[e] < -0.25).sort((a, b) => d[a] - d[b]);
@@ -121,14 +122,14 @@ function compute(inp) {
   const lun = C.lunar(inp.y, inp.m, inp.d);
   const jie = []; for (let k = 0; k < 12; k++) jie.push(C.fromJd(C.jieJd(YEAR, k)));
   jie.push(C.fromJd(C.jieJd(YEAR + 1, 0)));
-  const yunAt = dt => { let cur = null; DY.seq.forEach((s, i) => { const st = i === 0 ? DY.start.getTime() : Date.UTC(s.from, DY.start.getUTCMonth(), DY.start.getUTCDate()); if (dt.getTime() >= st) cur = s; }); return cur || DY.seq[0]; };
+  const yunAt = dt => { let cur = null, st0 = DY.start.getTime(); DY.seq.forEach((s, i) => { const st = i === 0 ? DY.start.getTime() : Date.UTC(s.from, DY.start.getUTCMonth(), DY.start.getUTCDate()); if (dt.getTime() >= st) { cur = s; st0 = st; } }); const c = cur || DY.seq[0]; return Object.assign({}, c, { yr: Math.floor((dt.getTime() - st0) / 31556952000) + 1 }); };
   const natZ = P.map(p => p ? p[1] : null);
   // 天干的食傷、印星（不含日主）＝遇凶時的保護力量（司螢居士）
   const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
   const months = B.MONTHS2027.map((gz, i) => {
-    const q = B.qiOf("丁未", i), y = yunAt(jie[i]);
-    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), "大運干"], prot);
-    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), "大運支"], prot);
+    const q = B.qiOf("丁未", i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
+    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan]);
+    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi]);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
     const both = S.s + Z.s;

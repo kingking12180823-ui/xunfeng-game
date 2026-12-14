@@ -183,12 +183,26 @@
     const f = flow(list.concat(rem.map(x => { const y = item(x.ch, "外", "dyn"); return y; })));
     return { delta: [0, 1, 2, 3, 4].map(e => f.score[e] - base[e]), removed: [...removed], broken: [...broken] };
   }
-  function outer(nat, dyn, labels) {
+  // wts：各外氣字的力量比例（0～1）。大運：天干第 1 年 10 分逐年遞減、地支第 1 年 1 分逐年遞增（老師裁定）
+  // 有比例者：該層分別算「有這個字」與「沒有這個字」，再依比例混合
+  function outer(nat, dyn, labels, wts) {
     const notes = [];
-    const ds = dyn.map((ch, i) => Object.assign(item(ch, "外", "dyn"), { k: i, lab: labels ? labels[i] : "" }));
-    const G = outerLayer(nat, true, ds.filter(x => x.gan), notes), Z = outerLayer(nat, false, ds.filter(x => !x.gan), notes);
+    const ds = dyn.map((ch, i) => Object.assign(item(ch, "外", "dyn"), { k: i, lab: labels ? labels[i] : "", w: wts && wts[i] != null ? wts[i] : 1 }));
+    const run = (isGan, list) => {
+      const p = list.find(x => x.w < 1);
+      if (!p) return outerLayer(nat, isGan, list.map(x => Object.assign(item(x.ch, "外", "dyn"), { k: x.k, lab: x.lab })), notes);
+      const n1 = [], n0 = [];
+      const a = outerLayer(nat, isGan, list.map(x => Object.assign(item(x.ch, "外", "dyn"), { k: x.k, lab: x.lab })), n1);
+      const b = outerLayer(nat, isGan, list.filter(x => x !== p).map(x => Object.assign(item(x.ch, "外", "dyn"), { k: x.k, lab: x.lab })), n0);
+      notes.push(...(p.w >= 0.5 ? n1 : n0));
+      notes.push({ t: "力量", a: p.ch, lab: p.lab, w: p.w });
+      return { delta: [0, 1, 2, 3, 4].map(e => a.delta[e] * p.w + b.delta[e] * (1 - p.w)) };
+    };
+    const G = run(true, ds.filter(x => x.gan)), Z = run(false, ds.filter(x => !x.gan));
     return { delta: [0, 1, 2, 3, 4].map(e => G.delta[e] + Z.delta[e]), dG: G.delta, dZ: Z.delta, notes };
   }
+  // 大運第幾年（1～10）→ 天干、地支力量
+  const yunW = k => { k = Math.max(1, Math.min(10, k)); return { gan: (11 - k) / 10, zhi: k / 10 }; };
 
   const SS = ["比肩", "劫財", "食神", "傷官", "偏財", "正財", "七殺", "正官", "偏印", "正印"];
   const GROUP = ["比劫", "食傷", "財星", "官殺", "印星"];
@@ -260,6 +274,6 @@
     return { nat, year: y, axis: rank[0], rank, months, warn: sorted.slice(0, 2).map(m => m.i).sort((a, b) => a - b), best: sorted[11].i, total: judge(nat, y), special };
   }
 
-  const API = { GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
+  const API = { yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
   if (typeof module !== "undefined") module.exports = API; else root.XFBazi = API;
 })(typeof window !== "undefined" ? window : globalThis);
