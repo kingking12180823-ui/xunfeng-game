@@ -106,6 +106,41 @@ function cats(dg, W, d, sex) {
   });
 }
 
+// 十神 ↔ 六親（老師講義《六親關係與量子思維》六親與十神關係表；女命食神依標準為女兒）
+const KIN = {
+  m: { 正官: "女兒", 七殺: "兒子", 正印: "母親", 比肩: "兄弟", 劫財: "姐妹", 正財: "妻子", 偏財: "父親、異性緣" },
+  f: { 正官: "丈夫", 七殺: "男友、異性緣", 正印: "母親", 比肩: "姐妹", 劫財: "兄弟", 食神: "女兒", 傷官: "兒子", 正財: "父親" }
+};
+const SOC = { 正官: "上司、師長", 七殺: "小人、競爭對手、嚴厲的上司", 正印: "貴人、提攜你的師長", 偏印: "長輩、非正式的靠山", 比肩: "朋友、同輩", 劫財: "朋友、同輩", 食神: "晚輩、學生、下屬", 傷官: "晚輩、下屬" };
+const PALACE = { 年干: "長輩", 年支: "長輩、祖上", 月干: "兄弟同輩", 月支: "兄弟同輩、工作環境", 日支: "配偶", 時干: "子女、部屬", 時支: "子女、部屬" };
+const LABN = l => (l || "").replace(/\d+\/10/, "").replace(/^月干$/, "流月干").replace(/^月支$/, "流月支").replace("年干氣", "流年干").replace("年支氣", "流年支");
+const EVW = { 受剋: "受到壓力、事情不順", 合走: "被別的事牽住，比較顧不到你", 拆合: "原本的牽絆被拆開，關係有變動", 得生: "運勢好、狀態佳", 比助: "力量變強、存在感變大", 被洩: "付出多、比較累", 放出: "重新活躍起來", 一拍即合: "被新的牽絆綁住" };
+// 逐字：外氣讓某個字受傷或得利 → 這個字代表的人怎麼了、對命主是助力還是壓力
+function relCards(dg, W, hits, sex, labels) {
+  const out = { 家: [], 人: [] };
+  hits.forEach(h => {
+    const ss = shishen(dg, h.ch), kin = (KIN[sex === "f" ? "f" : "m"])[ss], soc = SOC[ss], pal = PALACE[h.pos];
+    const gs = h.by ? shishen(dg, h.by) : "";
+    const xi = W[h.e] > 0, x = h.dir * h.s * W[h.e];
+    const eff = h.dir > 0 ? (xi ? "對你是助力" : "對你的要求或干擾會變多") : (xi ? "這份助力變弱，多關心他" : "對你的壓力反而減輕");
+    const src = h.by ? `（${h.pos}${h.ch}${ss}${h.ev === "受剋" ? "被" : h.ev === "得生" ? "得" : h.ev === "被洩" ? "生" : h.ev === "比助" ? "得" : "被"}${LABN(h.byLab)}${h.by}${gs}${h.ev === "得生" ? "生" : h.ev === "受剋" ? "剋" : h.ev === "被洩" ? "" : h.ev === "比助" ? "助" : h.ev === "合走" ? "合走" : "拆合"}）` : `（${h.pos}${h.ch}${ss}${h.ev}）`;
+    const guard = h.guard ? `；好在${h.guard}，不至於嚴重` : "";
+    const fam = [];
+    if (kin) fam.push(kin);
+    if (h.pos === "日支" && !/妻子|丈夫/.test(kin || "")) fam.push("配偶");
+    if (fam.length) out.家.push({ x, t: `${fam.join("／")}${EVW[h.ev]}，${eff}${guard}`, src: src.slice(1, -1), who: fam[0] });
+    if (soc) out.人.push({ x, t: `${soc}${EVW[h.ev]}，${eff}${guard}`, src: src.slice(1, -1), who: soc });
+  });
+  const mk = (name, L) => {
+    if (!L.length) return null;
+    const by = {}; L.forEach(r => { by[r.who] = by[r.who] || []; by[r.who].push(r); });
+    const v = Math.round(L.reduce((a, r) => a + r.x, 0) * 10) / 10;
+    const pick = Object.values(by).map(rs => rs.sort((a, b) => Math.abs(b.x) - Math.abs(a.x))[0]).sort((a, b) => (b.x * Math.sign(v || 1)) - (a.x * Math.sign(v || 1))).slice(0, 2);
+    return { name, sym: catSym(v), word: catWord(v), v, t: pick.map(r => r.t).join("。"), src: pick.map(r => r.src).join("；") };
+  };
+  return { 關係家庭: mk("關係家庭", out.家), 人際: mk("人際", out.人) };
+}
+
 function half(nat, dg, W, chars, labels, prot, wts, sex) {
   const L = B.GAN.includes(chars[0]) ? "G" : "Z"; W = B.weights(nat, L).w;
   const o = B.outer(nat, chars, labels, wts);
@@ -129,7 +164,7 @@ function half(nat, dg, W, chars, labels, prot, wts, sex) {
     lines.push(`${WXN[e]}・${gp(e)} ${sgn(d[e])}：${d[e] > 0 ? GUP[gp(e)] : GDN[gp(e)]}（${good ? "合喜用" : "犯忌"}）`);
   });
   return {
-    cats: cats(dg, W, d, sex),
+    cats: (() => { const rc = relCards(dg, W, o.hits || [], sex, labels); return cats(dg, W, d, sex).map(c => rc[c.name] || c); })(),
     chars: chars.map((c, i) => `${c}(${shishen(dg, c)})${labels[i] ? "・" + labels[i] : ""}`).join("　"),
     hurt: hurt.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     gain: gain.map(e => WXN[e] + sgn(d[e])).join("、") || "—",

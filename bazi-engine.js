@@ -180,8 +180,22 @@
       if (has[ctl(x.e)]) notes.push({ t: "剋", a: x.ch, e: ctl(x.e), v: x.yang || !list.some(n => n.e === ctl(x.e) && n.yang) ? x.s : x.s / 2 });
       if (has[(x.e + 3) % 5]) notes.push({ t: "受剋", a: x.ch, e: (x.e + 3) % 5 });
     });
+    // 逐字受傷或得利（胡一鳴：看哪件事，就看代表那件事的字受傷或得利）
+    const hits = [];
+    notes.forEach(nt => { if ((nt.t === "合" && !nt.again) || nt.t === "拆合") { const x = ds.find(d => d.ch === nt.a); const n0 = (isGan ? nat.stems : nat.bra).find(n => n.pos === nt.pos); if (n0 && !hits.some(h => h.pos === nt.pos && h.ev === nt.t)) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t === "合" ? "合走" : "拆合", by: nt.a, byLab: x ? x.lab : "", k: x ? x.k : -1, s: x ? x.s : 1, dir: -1 }); } });
+    notes.forEach(nt => { if (nt.t === "放出" || nt.t === "一拍即合") { const n0 = list.find(n => n.pos === nt.pos); if (n0) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t, by: "", byLab: "", k: -1, s: 0.5, dir: nt.t === "放出" ? 1 : -1 }); } });
+    list.filter(n => !n.skip).forEach(n => rem.forEach(x => {
+      let ev = null, dir = 0, v = x.s, guard = "";
+      if (ctl(x.e) === n.e) { ev = "受剋"; dir = -1; if (!canKill(x, n)) v /= 2;
+        const g1 = list.find(m => m !== n && ctl(m.e) === x.e), g2 = list.find(m => m !== n && gen(x.e) === m.e && gen(m.e) === n.e);
+        if (g1) guard = g1.pos + g1.ch + "制住來剋者"; else if (g2) guard = g2.pos + g2.ch + "通關化解"; }
+      else if (gen(x.e) === n.e) { ev = "得生"; dir = 1; }
+      else if (x.e === n.e) { ev = "比助"; dir = 1; v /= 2; }
+      else if (gen(n.e) === x.e) { ev = "被洩"; dir = -1; v /= 2; }
+      if (ev) hits.push({ pos: n.pos, ch: n.ch, e: n.e, ev, by: x.ch, byLab: x.lab, k: x.k, s: guard ? v / 2 : v, dir, guard });
+    }));
     const f = flow(list.concat(rem.map(x => { const y = item(x.ch, "外", "dyn"); return y; })));
-    return { delta: [0, 1, 2, 3, 4].map(e => f.score[e] - base[e]), removed: [...removed], broken: [...broken] };
+    return { delta: [0, 1, 2, 3, 4].map(e => f.score[e] - base[e]), removed: [...removed], broken: [...broken], hits };
   }
   // wts：各外氣字的力量比例（0～1）。大運：天干第 1 年 10 分逐年遞減、地支第 1 年 1 分逐年遞增（老師裁定）
   // 有比例者：該層分別算「有這個字」與「沒有這個字」，再依比例混合
@@ -196,10 +210,11 @@
       const b = outerLayer(nat, isGan, list.filter(x => x !== p).map(x => Object.assign(item(x.ch, "外", "dyn"), { k: x.k, lab: x.lab })), n0);
       notes.push(...(p.w >= 0.5 ? n1 : n0));
       notes.push({ t: "力量", a: p.ch, lab: p.lab, w: p.w });
-      return { delta: [0, 1, 2, 3, 4].map(e => a.delta[e] * p.w + b.delta[e] * (1 - p.w)) };
+      const hits = (p.w >= 0.5 ? a.hits : b.hits).map(h => h.k === p.k ? Object.assign({}, h, { s: h.s * p.w }) : h);
+      return { delta: [0, 1, 2, 3, 4].map(e => a.delta[e] * p.w + b.delta[e] * (1 - p.w)), hits };
     };
     const G = run(true, ds.filter(x => x.gan)), Z = run(false, ds.filter(x => !x.gan));
-    return { delta: [0, 1, 2, 3, 4].map(e => G.delta[e] + Z.delta[e]), dG: G.delta, dZ: Z.delta, notes };
+    return { delta: [0, 1, 2, 3, 4].map(e => G.delta[e] + Z.delta[e]), dG: G.delta, dZ: Z.delta, notes, hits: (G.hits || []).concat(Z.hits || []) };
   }
   // 大運第幾年（1～10）→ 天干、地支力量
   const yunW = k => { k = Math.max(1, Math.min(10, k)); return { gan: (11 - k) / 10, zhi: k / 10 }; };
