@@ -33,14 +33,15 @@
   function applyHe(list, pillars) {
     for (let i = 0; i + 1 < list.length; i++) {
       const a = list[i], b = list[i + 1];
-      if (a.he || b.he) continue;
+      if (a.he || b.he || a.skip || b.skip) continue; // 日干隔開：月干、時干不相鄰
       const tbl = a.gan ? GAN_HE : ZHI_HE, k = pairKey(a.ch, b.ch, tbl);
       if (!k) continue;
       const outer = a.layer !== "static" || b.layer !== "static";
       const rule = HUA[k], huaE = tbl[k];
       const hua = !outer && rule.c.some(p => pillars.includes(p));
       if (hua) {
-        [a, b].forEach(x => { if (rule.keep !== x.ch) { x.e = huaE; } x.he = "化"; x.heWith = k; });
+        // 司螢居士：月支無論合化與否皆不化（月令本氣不變）
+        [a, b].forEach(x => { x.e0 = x.e; if (rule.keep !== x.ch && x.pos !== "月支") { x.e = huaE; } x.he = "化"; x.heWith = k; x.huaE = huaE; });
       } else {
         [a, b].forEach(x => { x.s = x.base / 2; x.he = "合"; x.heWith = k; });
       }
@@ -101,7 +102,8 @@
   function natal(pillars) {
     const P = pillars.filter(Boolean);
     const [y, m, d, h] = pillars;
-    const stems = [item(y[0], "年干"), item(m[0], "月干")]; if (h) stems.push(item(h[0], "時干"));
+    const dz = item(d[0], "日干"); dz.skip = true; // 日主不計分、不參與合化（司螢：日元無化之理）
+    const stems = [item(y[0], "年干"), item(m[0], "月干"), dz]; if (h) stems.push(item(h[0], "時干"));
     const bra = [item(y[1], "年支"), item(m[1], "月支"), item(d[1], "日支")]; if (h) bra.push(item(h[1], "時支"));
     applyHe(stems, P); applyHe(bra, P);
     const all = stems.concat(bra);
@@ -114,6 +116,16 @@
     const base = nat.score.slice(), d = [0, 0, 0, 0, 0], has = [0, 0, 0, 0, 0];
     nat.items.forEach(x => has[x.e] = 1);
     const notes = [];
+    // 司螢居士：本命合化，逢歲運年月來生「被化者原本五行」的氣，被化者還原，變成合而不化（分數減半）。
+    // 原例：甲己化土逢壬癸（水生甲木）還原；乙庚化金逢壬癸（水生乙木）還原；戊癸化火、丁壬化木逢庚辛（金生癸、壬）還原。
+    const broken = new Set();
+    nat.items.forEach(n => {
+      if (n.he !== "化" || n.e === n.e0 || broken.has(n)) return;
+      const killer = dyn.map(ch => item(ch, "外", "dyn")).find(x => gen(x.e) === n.e0);
+      if (!killer) return;
+      d[n.e] -= n.s; d[n.e0] += n.base / 2; broken.add(n);
+      notes.push({ t: "破化", a: killer.ch, b: n.ch, pos: n.pos, from: n.e, to: n.e0 });
+    });
     dyn.forEach(ch => {
       const x = item(ch, "外", "dyn");
       // 合：與本命同層相合者（天干找天干、地支找地支），合而不化

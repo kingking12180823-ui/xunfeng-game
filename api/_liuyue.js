@@ -93,7 +93,7 @@ function half(nat, dg, W, chars, labels, prot) {
     calc: [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.01).map(e => `${WXN[e]}${d[e] > 0 ? "+" : ""}${Math.round(d[e] * 100) / 100}×(${W[e]})`).join("　＋　") + `　＝ ${Math.round(v * 10) / 10}　→ ÷5 取到 0.5 ＝ ${s}`,
     main: rels[0] ? rels[0].t : "", mainD: rels[0] ? rels[0].d : "",
     lines,
-    notes: o.notes.map(x => x.t === "合" ? `${x.a}合${x.b}（${x.pos}，合而不化，各減半）` : x.t === "新" ? `${x.a}為本命所缺之${WXN[x.e]}` : `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`).join("、")
+    notes: o.notes.map(x => x.t === "破化" ? `${x.a}來生${x.pos}${x.b}的本氣，原本的合化被打破，${x.b}還原為${WXN[x.to]}（司螢居士：逢運還原）` : x.t === "合" ? `${x.a}合${x.b}（${x.pos}，合而不化，各減半）` : x.t === "新" ? `${x.a}為本命所缺之${WXN[x.e]}` : `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`).join("、")
   };
 }
 
