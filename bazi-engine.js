@@ -266,21 +266,28 @@
     return d.reduce((v, x, e) => v + x * w[e], 0);
   }
 
-  function year2027(pillars) {
+  // 任一年：年柱、十二流月、重點月（無年干支進氣者）
+  const yearGZ = Y => { const i = ((Y - 4) % 60 + 60) % 60; return GAN[i % 10] + ZHI[i % 12]; };
+  const monthsOf = Y => { const g = GAN.indexOf(yearGZ(Y)[0]), st = [2, 4, 6, 8, 0][g % 5]; return Array.from({ length: 12 }, (_, i) => GAN[(st + i) % 10] + ZHI[(2 + i) % 12]); };
+  const keyMonths = ygz => Array.from({ length: 12 }, (_, i) => i).filter(i => { const q = qiOf(ygz, i); return !q.gan.length && !q.zhi.length; });
+  function yearCard(pillars, Y) {
+    Y = Y || 2027;
+    const ygz = yearGZ(Y), MS = monthsOf(Y), KM = keyMonths(ygz);
     const nat = natal(pillars);
-    const y = outer(nat, ["丁", "未"]);
+    const y = outer(nat, [ygz[0], ygz[1]]);
     const dg = nat.dayGan;
     const rank = [0, 1, 2, 3, 4].map(e => ({ e, g: groupOf(dg, e), d: y.delta[e], base: nat.score[e] })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
-    const months = MONTHS2027.map((gz, i) => {
-      const q = qiOf("丁未", i), dyn = [gz[0], gz[1]].concat(q.gan, q.zhi);
+    const months = MS.map((gz, i) => {
+      const q = qiOf(ygz, i), dyn = [gz[0], gz[1]].concat(q.gan, q.zhi);
       const o = outer(nat, dyn, ["月干", "月支"].concat(q.gan.map(() => "年干氣"), q.zhi.map(() => "年支氣")));
-      return { i, gz, key: KEY_MONTHS.includes(i), v: judge(nat, o) * (KEY_MONTHS.includes(i) ? 1.3 : 1) };
+      return { i, gz, key: KM.includes(i), v: judge(nat, o) * (KM.includes(i) ? 1.3 : 1) };
     });
     const sorted = months.slice().sort((a, b) => a.v - b.v);
     const special = nat.special;
-    return { nat, year: y, axis: rank[0], rank, months, warn: sorted.slice(0, 2).map(m => m.i).sort((a, b) => a - b), best: sorted[11].i, total: judge(nat, y), special };
+    return { Y, ygz, nat, year: y, axis: rank[0], rank, months, warn: sorted.slice(0, 2).map(m => m.i).sort((a, b) => a - b), best: sorted[11].i, total: judge(nat, y), special };
   }
+  const year2027 = pillars => yearCard(pillars, 2027);
 
-  const API = { tiaohou, yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
+  const API = { yearGZ, monthsOf, keyMonths, yearCard, tiaohou, yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
   if (typeof module !== "undefined") module.exports = API; else root.XFBazi = API;
 })(typeof window !== "undefined" ? window : globalThis);

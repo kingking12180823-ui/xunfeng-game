@@ -7,7 +7,6 @@ const R = require("./_reading-lib.js");
 const GAN = "甲乙丙丁戊己庚辛壬癸", ZHI = "子丑寅卯辰巳午未申酉戌亥";
 const GWX = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], ZWX = [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4];
 const BENQI = "癸己甲乙戊丙丁己庚辛戊壬", WXN = ["木", "火", "土", "金", "水"];
-const YEAR = 2027;
 const LIUHE = { 子: "丑", 丑: "子", 寅: "亥", 亥: "寅", 卯: "戌", 戌: "卯", 辰: "酉", 酉: "辰", 巳: "申", 申: "巳", 午: "未", 未: "午" };
 const CHONG = { 子: "午", 午: "子", 丑: "未", 未: "丑", 寅: "申", 申: "寅", 卯: "酉", 酉: "卯", 辰: "戌", 戌: "辰", 巳: "亥", 亥: "巳" };
 const POS = ["年柱（長輩、祖業）", "月柱（事業、兄弟同輩）", "日柱（自己、配偶）", "時柱（子女、部屬、晚運）"];
@@ -116,6 +115,7 @@ function half(nat, dg, W, chars, labels, prot, wts) {
 }
 
 function compute(inp) {
+  const YEAR = inp.year || 2027, YGZ = B.yearGZ(YEAR), KM = B.keyMonths(YGZ);
   const PR = C.pillars(inp.y, inp.m, inp.d, inp.hour, inp.minute || 0), P = PR.pillars;
   const DY = C.dayun(inp.y, inp.m, inp.d, inp.hour == null ? 12 : inp.hour, inp.sex, inp.minute || 0);
   const nat = B.natal(P), dg = nat.dayGan, XJ = B.xiji(nat), W = B.weights(nat).w;
@@ -126,8 +126,8 @@ function compute(inp) {
   const natZ = P.map(p => p ? p[1] : null);
   // 天干的食傷、印星（不含日主）＝遇凶時的保護力量（司螢居士）
   const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
-  const months = B.MONTHS2027.map((gz, i) => {
-    const q = B.qiOf("丁未", i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
+  const months = B.monthsOf(YEAR).map((gz, i) => {
+    const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
     const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan]);
     const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi]);
     const zr = [];
@@ -135,9 +135,9 @@ function compute(inp) {
     const both = S.s + Z.s;
     const adv = S.s >= 0 && Z.s >= 0 ? (both > 0 ? "這個月可以積極一點，該推的事就推。" : "這個月平穩，照原本計畫走。") : S.s < 0 && Z.s < 0 ? "這個月宜守不宜攻，重要的決定、簽約、大筆花費盡量往後挪。" : `前後半個月不一樣，重要的事安排在${S.s > Z.s ? "上半月" : "下半月"}比較好。`;
     const tell = `國曆 ${md(jie[i])}～${md(jie[i + 1])}：上半月${S.plain.short}；下半月${Z.plain.short}。${adv}`;
-    return { i, gz, from: md(jie[i]), to: md(jie[i + 1]), yun: y.gz, S, Z, zr, key: B.KEY_MONTHS.includes(i), tell };
+    return { i, gz, from: md(jie[i]), to: md(jie[i + 1]), yun: y.gz, S, Z, zr, key: KM.includes(i), tell };
   });
-  const rd = R.read(P, inp.sex);
+  const rd = R.read(P, inp.sex, YEAR);
   const cur = yunAt(new Date(Date.UTC(YEAR, 6, 1)));
   // 評分基準（給客人看）
   const selfE = [0, 1, 2, 3, 4].filter(e => ["比劫", "印星"].includes(B.groupOf(dg, e)));
@@ -162,7 +162,7 @@ function compute(inp) {
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;
   const yearTell = `整年來看，${yp.head}。${basis.natPlain.split("：")[0]}。全年最好的時段是${best.map(nm).join("、")}；最要小心的是${worst.map(nm).join("、")}。`;
   return {
-    input: inp, pillars: P, dst: !!PR.dst,
+    input: inp, Y: YEAR, ygz: YGZ, pillars: P, dst: !!PR.dst,
     lunar: `${lun.leap ? "閏" : ""}${lun.month}月${lun.day}日`,
     tenGods: P.map(p => p ? [shishen(dg, p[0]), shishen(dg, p[1])] : null),
     score: WXN.map((w, e) => ({ w, g: B.groupOf(dg, e), s: nat.score[e] })),
@@ -170,7 +170,7 @@ function compute(inp) {
     special: !!nat.special,
     dayun: { text: DY.text, start: DY.start.toISOString().slice(0, 10), forward: DY.forward, seq: DY.seq.slice(0, 9).map(s => ({ gz: s.gz, from: s.from, to: s.to, age: s.age, ss: shishen(dg, s.gz[0]) + "／" + shishen(dg, s.gz[1]) })), cur: cur.gz },
     basis, yearPlain: yp, yearTell, yearScore: ys,
-    year: { axis: rd.axisLine, lead: rd.strength.lead, xi: rd.strength.xi, ji: rd.strength.ji, xie: rd.strength.xie, main: rd.main ? rd.main.d : "", ss: shishen(dg, "丁") + "／" + shishen(dg, "未") },
+    year: { axis: rd.axisLine, lead: rd.strength.lead, xi: rd.strength.xi, ji: rd.strength.ji, xie: rd.strength.xie, main: rd.main ? rd.main.d : "", ss: shishen(dg, YGZ[0]) + "／" + shishen(dg, YGZ[1]) },
     months
   };
 }

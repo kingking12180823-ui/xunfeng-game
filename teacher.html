@@ -30,9 +30,10 @@ th{background:var(--panel2);color:var(--gold);white-space:nowrap}
 </style>
 </head>
 <body><main>
-<h1>丁未年・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.4（12/14：干支分算・外氣互動・陰剋陽五折・大運消長・調候）</div>
+<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.4（12/14：干支分算・外氣互動・陰剋陽五折・大運消長・調候）</div>
 <div class="card noprint">
   <form id="f">
+    <label>推算年 <input type="number" id="yr" value="2027" min="1900" max="2100" style="width:5.5em"></label>
     <input type="date" id="bd" required>
     <select id="hh"><option value="">時辰不詳</option></select>
     <select id="mi"></select>
@@ -62,11 +63,12 @@ $("lg").onclick=async()=>{$("err").textContent="";const j=await fetch("/api/ask?
  const f=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
  $("out").innerHTML='<div class="card"><h2>最近問事（'+j.list.length+' 筆）</h2>'+(j.list.length?'<table><tr><th>時間</th><th>LINE 名稱</th><th>類別</th><th>所問之事</th><th>籤</th></tr>'+j.list.map(x=>'<tr><td>'+f(x.t)+'</td><td>'+esc(x.name||"—")+(x.who?'<br><span class="mute">稟告：'+esc(x.who)+'</span>':'')+'</td><td>'+ASKN[x.a]+'</td><td>'+esc(x.q)+'</td><td>第'+((x.n-1)*6+x.y+1)+'籤</td></tr>').join("")+'</table>':'<p class="mute">還沒有人問事</p>')+'</div>'};
 $("f").addEventListener("submit",async e=>{e.preventDefault();$("err").textContent="";$("out").innerHTML="";
- const q=new URLSearchParams({t:TOK,b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:document.querySelector("input[name=s]:checked").value});
+ const q=new URLSearchParams({t:TOK,y:$("yr").value,b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:document.querySelector("input[name=s]:checked").value});
  const j=await fetch("/api/teacher?"+q).then(r=>r.json()).catch(()=>({ok:false,reason:"net"}));
  if(!j.ok){$("err").textContent=j.reason==="expired"?"專用連結已過期，請在 LINE 再傳一次「老師後台」":j.reason==="invalid"?"連結無效，請在 LINE 再傳一次「老師後台」":"推算失敗："+j.reason;return}
  render(j.r)});
 function render(r){
+ $("ttl").textContent=(r.ygz||"丁未")+"年（"+(r.Y||2027)+"）";
  const P=r.pillars,N=["年柱","月柱","日柱","時柱"];
  let h=`<div class="card"><h2>本命</h2><table><tr><th></th>${N.map(n=>`<th>${n}</th>`).join("")}</tr>
  <tr><th>干支</th>${P.map(p=>`<td style="font-size:18px">${p||"—"}</td>`).join("")}</tr>
@@ -74,7 +76,7 @@ function render(r){
  <p style="margin:8px 0 0">國曆 ${r.input.y}/${r.input.m}/${r.input.d} ${r.input.hour==null?"時辰不詳":String(r.input.hour).padStart(2,"0")+":"+String(r.input.minute).padStart(2,"0")}　農曆 ${esc(r.lunar)}　${r.input.sex==="m"?"乾造":"坤造"}${r.dst?'　<span class="err">日光節約時間，已減 1 小時排盤</span>':""}</p>
  <p style="margin:4px 0">五行分數：${r.score.map(x=>`${x.w}（${x.g}）${x.s}`).join("　")}</p>
  <p style="margin:4px 0">日主${r.strong?"偏強":"偏弱"}　喜：${r.xi.join("、")}　忌：${r.ji.join("、")}${r.special?'　<span class="err">結構特殊，需人工判斷</span>':""}</p></div>`;
- h+=`<div class="card"><h2>大運</h2><p style="margin:0 0 6px">${esc(r.dayun.text)}（${r.dayun.forward?"順":"逆"}行，起運 ${r.dayun.start}）　丁未年行運：<b>${r.dayun.cur}</b></p>
+ h+=`<div class="card"><h2>大運</h2><p style="margin:0 0 6px">${esc(r.dayun.text)}（${r.dayun.forward?"順":"逆"}行，起運 ${r.dayun.start}）　${r.ygz||"丁未"}年行運：<b>${r.dayun.cur}</b></p>
  <table><tr>${r.dayun.seq.map(s=>`<th>${s.gz}</th>`).join("")}</tr><tr>${r.dayun.seq.map(s=>`<td>${s.from}–${s.to}<br>${s.age}歲<br>${s.ss}</td>`).join("")}</tr></table></div>`;
  const B_=r.basis,Y=r.yearPlain;
  h+=`<div class="card"><h2>評分是怎麼來的（可給客人看）</h2>
@@ -82,9 +84,9 @@ function render(r){
  <p style="margin:0 0 6px">${esc(B_.natPlain)}</p>${B_.layerTxt ? `<p style="margin:0 0 6px">${esc(B_.layerTxt)}</p>` : ""}${B_.thTxt ? `<p style="margin:0 0 6px">${esc(B_.thTxt)}</p>` : ""}
  <p style="margin:0 0 6px"><b>第二步：定出你喜歡、怕的五行（生抑洩扶）。</b>太強的要洩、要壓；太弱的要補、要扶。所以每一種五行對你的「加權」是：</p>
  <table><tr>${B_.weights.map(x=>`<th>${x.w}・${x.pn}</th>`).join("")}</tr><tr>${B_.weights.map(x=>`<td class="${x.k>0?"good":"bad"}">${x.k>0?"喜，+":"忌，"}${x.k}</td>`).join("")}</tr></table>
- <p style="margin:6px 0 6px"><b>第三步：每半個月算一次。</b>把那半個月進來的字（當月的干支、丁未年的氣、你的大運）放進八字，看每種五行變多或變少多少，再乘上上面的加權後加總。喜的變多、忌的變少就是正分；反過來就是負分。</p>
+ <p style="margin:6px 0 6px"><b>第三步：每半個月算一次。</b>把那半個月進來的字（當月的干支、${r.ygz||"丁未"}年的氣、你的大運）放進八字，看每種五行變多或變少多少，再乘上上面的加權後加總。喜的變多、忌的變少就是正分；反過來就是負分。</p>
  <p style="margin:0"><b>第四步：換成分數與吉凶比率。</b>加總值除以 5，取到 0.5，最高 +2、最低 -2：+2 好、+0.5 偏吉、0 平、-0.5～-1 偏糟、-1.5 以下糟。吉凶比率＝50＋加總值×6（介於 10～90），例如加總 +3.5 就是吉 70／凶 30。</p></div>`;
- h+=`<div class="card"><h2>丁未流年總評</h2><p style="margin:0"><b>${esc(Y.head)}</b></p><p style="margin:4px 0">${esc(Y.an)}</p>
+ h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p style="margin:0"><b>${esc(Y.head)}</b></p><p style="margin:4px 0">${esc(Y.an)}</p>
  <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell)}</p></div>
  <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
  const H=(lab,x)=>`<div class="h"><span class="sc ${x.s>0?"good":x.s<0?"bad":""}">${x.sym}（${x.s}）</span><div class="t">${lab}</div>

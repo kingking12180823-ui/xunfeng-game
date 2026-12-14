@@ -29,7 +29,12 @@
     "官殺": "權責轉成學習與資源",
     "印星": "長輩、房產或證照的資源被分出去"
   };
-  const ZHI_REL = { "丑": "沖", "午": "合", "戌": "刑", "子": "害" };
+  const Z12 = "子丑寅卯辰巳午未申酉戌亥";
+  const HE6 = { 子: "丑", 丑: "子", 寅: "亥", 亥: "寅", 卯: "戌", 戌: "卯", 辰: "酉", 酉: "辰", 巳: "申", 申: "巳", 午: "未", 未: "午" };
+  const HAI6 = { 子: "未", 未: "子", 丑: "午", 午: "丑", 寅: "巳", 巳: "寅", 卯: "辰", 辰: "卯", 申: "亥", 亥: "申", 酉: "戌", 戌: "酉" };
+  const XING = { 寅: "巳", 巳: "申", 申: "寅", 丑: "戌", 戌: "未", 未: "丑", 子: "卯", 卯: "子" };
+  // 流年地支與命盤地支的沖合刑害
+  const zhiRel = yz => { const r = {}; r[Z12[(Z12.indexOf(yz) + 6) % 12]] = "沖"; if (HE6[yz]) r[HE6[yz]] = r[HE6[yz]] || "合"; if (XING[yz]) r[XING[yz]] = r[XING[yz]] || "刑"; if (HAI6[yz]) r[HAI6[yz]] = r[HAI6[yz]] || "害"; return r; };
   const POS_PEOPLE = { "年支": "長輩、祖上與原生家庭", "月支": "工作、同事與兄弟姊妹", "日支": "自己與另一半、家庭", "時支": "子女、部屬與晚輩" };
   const CARE = ["筋骨伸展與用眼休息", "睡眠品質與情緒放鬆", "腸胃與飲食定時", "呼吸與皮膚保養", "保暖與作息規律"];
 
@@ -50,8 +55,8 @@
   const gstate = (g, v) => { const z = GST[g][v >= 0 ? "up" : "dn"]; return { t: z[0], d: z[1], y: z[2], j: z[3] }; };
   function groupE(dayGan, e) { return B.groupOf(dayGan, e); }
 
-  function read(pillars, sex) {
-    const r = B.year2027(pillars), n = r.nat, dg = n.dayGan, dE = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4][dg];
+  function read(pillars, sex, Y) {
+    const r = B.yearCard(pillars, Y || 2027), YZ = r.ygz[1], ZHI_REL = zhiRel(YZ), n = r.nat, dg = n.dayGan, dE = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4][dg];
     const gp = e => groupE(dg, e);
     const hit = [];
     r.year.notes.forEach(x => {
@@ -99,9 +104,9 @@
         xie: xie.map(x => x.g + "洩於" + x.to + "：" + XIE[x.g]).join("；")
       },
       sec: {
-        事業: sec.事業, 財運: sec.財運, 感情: Object.assign({}, sec.感情, dayHit ? { extra: "流年未" + dayHit.rel + "日支" + dayHit.ch + "：" + POS_PEOPLE.日支 + "有變動，相處多一分耐心。" } : {}),
+        事業: sec.事業, 財運: sec.財運, 感情: Object.assign({}, sec.感情, dayHit ? { extra: "流年" + YZ + dayHit.rel + "日支" + dayHit.ch + "：" + POS_PEOPLE.日支 + "有變動，相處多一分耐心。" } : {}),
         健康: { t: "保養重點：" + CARE[weakest], d: "今年" + B.WX[weakest] + "氣受制，宜在" + CARE[weakest] + "多用心，作息有度。", y: ["固定運動", "規律作息", CARE[weakest]], j: ["熬夜", "暴飲暴食", "過度勞累"] },
-        家宅: homeHit ? { t: "流年未" + homeHit.rel + homeHit.pos.replace("支", "柱"), d: POS_PEOPLE[homeHit.pos] + "方面有變動或牽絆，家中事宜早規劃。", y: ["整理居家動線", "多陪伴" + (homeHit.pos === "年支" ? "長輩" : "家人"), "重要修繕擇日進行"], j: ["拖延修繕", "家中爭吵冷戰", "動土不擇日"] }
+        家宅: homeHit ? { t: "流年" + YZ + homeHit.rel + homeHit.pos.replace("支", "柱"), d: POS_PEOPLE[homeHit.pos] + "方面有變動或牽絆，家中事宜早規劃。", y: ["整理居家動線", "多陪伴" + (homeHit.pos === "年支" ? "長輩" : "家人"), "重要修繕擇日進行"], j: ["拖延修繕", "家中爭吵冷戰", "動土不擇日"] }
           : { t: "家宅平穩", d: "今年流年與命盤地支無明顯沖合，家中宜守成、按部就班。", y: ["定期整理收納", "維持居家明亮", "安排家族聚會"], j: ["大興土木", "堆積雜物", "長期空房不住"] }
       },
       special: r.special
