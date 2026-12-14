@@ -50,6 +50,18 @@ main{padding:12px 12px 40px}
 .sc{float:none;display:inline-block;margin-bottom:4px;padding:1px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:14px}
 .zr{background:rgba(210,59,47,.08)}
 @media(max-width:720px){.h+.h{border-left:0}.halves .h+.h{border-top:2px solid var(--line)}h1{font-size:19px}.nav{grid-template-columns:repeat(4,1fr)}}
+.mo{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel2);overflow:hidden}
+.mo>summary{list-style:none;cursor:pointer;padding:10px 12px}.mo>summary::-webkit-details-marker{display:none}
+.mo .r1{display:flex;align-items:baseline;gap:8px}.mo .r1 b{font-size:18px;color:var(--gold2)}.mo .arw{margin-left:auto;color:var(--gold);transition:transform .2s}.mo[open] .arw{transform:rotate(180deg)}
+.mo .r2{display:flex;gap:8px;margin-top:6px}.pill{font-size:14px;padding:2px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+.mb{background:var(--panel);padding:12px;border-top:1px solid var(--line)}
+.st{color:var(--gold);font-weight:700;margin:4px 0 8px}
+.cg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}@media(min-width:721px){.cg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.02)}.cc .cn{display:flex;justify-content:space-between;font-weight:700;color:var(--gold2)}.cc .cn span{font-weight:400;font-size:13px}
+.cc.good .cn span{color:var(--ok)}.cc.bad .cn span{color:#f08a80}.cc .ct{font-size:14px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all}.cc .du{font-size:12px;font-weight:400}.cc .du i{font-style:normal;margin-left:6px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}.tb{background:var(--panel2);color:var(--mute);border:1px solid var(--line);font-weight:700;line-height:1.3;padding:8px}.tb small{font-weight:400;font-size:12px}.tb.on{background:var(--gold);color:#2a1a08}
+.pane{padding:2px 2px 6px}.mb .tell{border:0;border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;background:none}
+@media print{.pane[hidden]{display:block!important}.tabs{display:none}}
 @media print{body{background:#fff;color:#000}.card,.m,.m>.hd{background:#fff}th{background:#eee;color:#000}form,.noprint{display:none}}
 </style>
 </head>
@@ -125,23 +137,31 @@ function render(r){
  h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p class="verdict">${esc(Y.head)}</p><p style="margin:4px 0">${esc(Y.an)}</p>
  <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell)}</p></div>
  <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
- const H=(lab,x)=>`<div class="h"><div class="t">${lab}</div><span class="sc ${x.s>0?"good":x.s<0?"bad":""}">${x.sym}（${x.s}）</span>
-  <p style="margin:4px 0;font-weight:700">${esc(x.plain.head)}</p>
-  <p style="margin:4px 0">${esc(x.plain.an)}</p>
+ const CS=v=>v>=1.5?"◎":v>=0.5?"○":v>-0.5?"―":v>-1.5?"☆":"★",CW=v=>v>=1.5?"好":v>=0.5?"偏吉":v>-0.5?"平":v>-1.5?"偏糟":"糟",cl=v=>v>0?"good":v<0?"bad":"";
+ const CG=cs=>`<div class="cg">${cs.map(c=>`<div class="cc ${cl(c.v)}"><div class="cn">${c.name}${c.du?`<span class="du"><i class="${cl(c.du[0].v)}">上${c.du[0].sym}</i><i class="${cl(c.du[1].v)}">下${c.du[1].sym}</i></span>`:`<span>${c.sym} ${c.word}</span>`}</div><div class="ct">${esc(c.t)}</div></div>`).join("")}</div>`;
+ const H=(x)=>`<p class="verdict" style="font-size:16px">${esc(x.plain.head)}</p>
+  <p style="margin:4px 0 10px">${esc(x.plain.an)}</p>${CG(x.cats)}
   <details><summary class="mute">術語依據</summary>
   <div class="mute">外氣：${esc(x.chars)}</div>
   <div>變弱：${esc(x.hurt)}　變強：${esc(x.gain)}　氣聚在：${esc(x.jq)}</div>
   ${x.main?`<div style="margin-top:4px">${esc(x.main)}：${esc(x.mainD)}</div>`:""}
   <ul>${x.lines.map(l=>`<li class="${/合喜用/.test(l)?"good":"bad"}">${esc(l)}</li>`).join("")}</ul>
   <div class="mute">作用：${esc(x.notes)}</div>
-  <div class="mute">計分：${esc(x.calc)}</div></details></div>`;
- h+=`<div class="card noprint"><h2>十二個月一覽</h2><div class="nav">${r.months.map((m,i)=>{const t=m.S.s+m.Z.s;return `<a href="#mo${i}" class="${t>0?"g":t<0?"r":""}"><b>${m.gz}</b>${m.from}<br>${m.S.sym.slice(0,1)} ${m.Z.sym.slice(0,1)}</a>`}).join("")}</div><p class="mute" style="margin:8px 0 0">上下兩個符號＝上半月、下半月；◎好 ○偏吉 ―平 ☆偏糟 ★糟。點月份直接跳過去。</p></div>`;
- h+=r.months.map((m,i)=>`<div class="m" id="mo${i}"><div class="hd"><b>${m.gz}月　<span style="font-size:14px;color:var(--ink)">國曆 ${m.from}～${m.to}</span>${m.key?'<span class="key">重點月</span>':""}</b><span class="mute">大運 ${m.yun}</span></div>
-  <div class="halves">${H("上半月・天干（事情在明處）",m.S)}${H("下半月・地支（暗中、出其不意）",m.Z)}</div>
-  ${m.zr.length?`<div class="h zr"><b>沖合提醒</b><br>${m.zr.map(esc).join("<br>")}</div>`:""}
-  <div class="h tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell)}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div>`).join("");
+  <div class="mute">計分：${esc(x.calc)}</div></details>`;
+ const MC=m=>m.S.cats.map((c,i)=>{const z=m.Z.cats[i],v=Math.round((c.v+z.v)*10)/10,dom=Math.abs(c.v)>=Math.abs(z.v)?["上半月",c]:["下半月",z];const same=c.word==="平"&&z.word==="平";return {name:c.name,v:dom[1].v,du:[c,z],t:same?"整月沒有明顯起伏":dom[0]+"："+dom[1].t}});
+ h+=`<div class="card"><h2>流月運勢</h2><p class="mute" style="margin:-4px 0 10px">點月份展開細看；◎好 ○偏吉 ―平 ☆偏糟 ★糟</p>`+r.months.map((m,i)=>`<details class="mo" id="mo${i}"><summary>
+  <div class="r1"><b>${m.gz}月</b><span class="mute">${m.from}～${m.to}</span>${m.key?'<span class="key">重點月</span>':""}<span class="arw">▾</span></div>
+  <div class="r2"><span class="pill ${cl(m.S.s)}">上半月 ${m.S.sym}</span><span class="pill ${cl(m.Z.s)}">下半月 ${m.Z.sym}</span></div></summary>
+  <div class="mb"><div class="mute" style="margin-bottom:8px">大運 ${m.yun}</div>
+  <div class="st">本月六大面向</div>${CG(MC(m))}
+  <div class="tabs"><button type="button" class="tb on" data-p="S">上半月・天干<br><small>事情在明處</small></button><button type="button" class="tb" data-p="Z">下半月・地支<br><small>暗中、出其不意</small></button></div>
+  <div class="pane" data-p="S"><span class="sc ${cl(m.S.s)}">${m.S.sym}（${m.S.s}）</span>${H(m.S)}</div>
+  <div class="pane" data-p="Z" hidden><span class="sc ${cl(m.Z.s)}">${m.Z.sym}（${m.Z.s}）</span>${H(m.Z)}</div>
+  ${m.zr.length?`<div class="note zr"><b>沖合提醒</b><br>${m.zr.map(esc).join("<br>")}</div>`:""}
+  <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell)}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div></details>`).join("")+`</div>`;
  h+=`<p class="mute">分數為生抑洩扶換算（-2～+2），僅供老師複核手批參考。</p>`;
  $("out").innerHTML=h;
+ document.querySelectorAll(".tb").forEach(b=>b.onclick=()=>{const mb=b.closest(".mb");mb.querySelectorAll(".tb").forEach(x=>x.classList.toggle("on",x===b));mb.querySelectorAll(".pane").forEach(p=>p.hidden=p.dataset.p!==b.dataset.p)});
  document.querySelectorAll(".cp").forEach(b=>b.onclick=async()=>{const t=b.parentElement.querySelector("p").innerText;try{await navigator.clipboard.writeText(t);b.textContent="已複製"}catch(e){b.textContent="請長按文字複製"}})}
 window.addEventListener("beforeprint",()=>document.querySelectorAll("details").forEach(d=>d.open=true));
 </script>

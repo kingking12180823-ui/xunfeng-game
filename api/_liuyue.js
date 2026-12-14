@@ -79,7 +79,34 @@ function noteText(x) {
   }
 }
 
-function half(nat, dg, W, chars, labels, prot, wts) {
+
+// 六大面向（財富、事業、職場、人際、關係家庭、健康）：取相關十神的增減 × 喜忌
+const CAT = [ // 每項：[增強且喜, 減弱且忌, 增強但忌, 減弱但喜]
+  ["財富", { 財星: ["進財機會增加，正財穩、偏財也有機會", "收入偏緊，留意破財和不必要的支出", "錢來得多、花得也多，量力承接", "花錢的事變少，守得住"], 食傷: ["靠專長、點子賺錢的機會多", "賺錢的點子卡住，產出變慢", "忙著表現、花心思，不一定換得到錢", "少一點瞎忙，專心做眼前的事"], 比劫: ["有朋友、合夥人幫你一起賺", "少了幫手，賺錢要靠自己", "人情、合夥開銷變多，錢容易被分走", "少了跟人搶錢的壓力，守得住"] }],
+  ["事業", { 食傷: ["作品、提案、表現容易被看見", "想法多卻推不動，先蹲後跳", "想表現容易出鋒頭惹議，先穩住", "少衝動，專心把手上的事做好"], 財星: ["努力容易變成看得到的成果", "成果打折扣，先求穩再求快", "接的事情太多，容易忙不過來", "事情變少，可以喘口氣"], 官殺: ["舞台變大，責任也跟著加重", "發揮空間小，適合低調累積實力", "責任壓力加重，容易被事情追著跑", "壓力減輕，做事比較自在"] }],
+  ["職場", { 官殺: ["上司重用、考核有利，有升遷或接重任的機會", "主管看不到你，或對工作提不起勁", "主管要求變多、考核嚴，壓力大", "管束變少，工作比較自在"], 印星: ["公司給資源、訓練，考證照、取得資格有利", "支援變少，文件合約要逐條看", "等指示、靠別人，行動變慢", "少依賴，自己做決定更果斷"] }],
+  ["人際", { 比劫: ["朋友、同輩往來多，人脈活絡", "同輩支援少，凡事靠自己", "同輩競爭、比較心變多，容易起摩擦", "少了跟人搶的壓力，人際單純"], 食傷: ["說話有人聽，人緣變好", "話說出口容易被誤會，先聽再說", "話多容易得罪人，說話留三分", "少說多聽，關係反而好"] }],
+  ["關係家庭", { 伴侶: ["感情升溫，異性緣佳；有伴的相處融洽", "另一半步調跟你不同，多花心思溝通", "感情事變多，容易牽扯不清", "感情單純，少些是非"], 印星: ["長輩、家人支持多，家裡安穩", "長輩需要多關心，家中事情早規劃", "家人關心變管束，容易嫌嘮叨", "少了家裡的牽絆，比較自由"] }],
+  ["健康", { 比劫: ["體力精神充足", "體力容易透支，少熬夜、別逞強", "精力旺、容易硬撐過頭", "放慢腳步，身體反而輕鬆"], 印星: ["作息穩，睡得比較好", "休息不夠、想太多，安排固定放空", "想太多、懶得動，記得活動筋骨", "精神比較清爽"], 食傷: ["活動量大、有精神", "悶、懶得動，多出門走走", "活動太多，注意別過勞", "身心比較安定"] }]
+];
+const catSym = v => v >= 1.5 ? "◎" : v >= 0.5 ? "○" : v > -0.5 ? "―" : v > -1.5 ? "☆" : "★";
+const catWord = v => v >= 1.5 ? "好" : v >= 0.5 ? "偏吉" : v > -0.5 ? "平" : v > -1.5 ? "偏糟" : "糟";
+function cats(dg, W, d, sex) {
+  const eOf = g => [0, 1, 2, 3, 4].find(e => B.groupOf(dg, e) === g);
+  return CAT.map(([name, M]) => {
+    let v = 0; const comp = [];
+    Object.keys(M).forEach(k => {
+      const g = k === "伴侶" ? (sex === "f" ? "官殺" : "財星") : k, e = eOf(g), x = d[e] * W[e];
+      v += x; if (Math.abs(d[e]) > 0.25) comp.push({ k, dd: d[e], x });
+    });
+    const top = comp.filter(c => c.x * v > 0).sort((a, b) => Math.abs(b.x) - Math.abs(a.x))[0];
+    if (!top || Math.abs(v) < 0.5) return { name, sym: "―", word: "平", v: 0, t: "這方面沒有明顯變化，照原本步調" };
+    const txt = M[top.k][top.dd > 0 ? (top.x > 0 ? 0 : 2) : (top.x > 0 ? 3 : 1)];
+    return { name, sym: catSym(v), word: catWord(v), v: Math.round(v * 10) / 10, t: txt };
+  });
+}
+
+function half(nat, dg, W, chars, labels, prot, wts, sex) {
   const L = B.GAN.includes(chars[0]) ? "G" : "Z"; W = B.weights(nat, L).w;
   const o = B.outer(nat, chars, labels, wts);
   const es = [0, 1, 2, 3, 4], d = o.delta;
@@ -102,6 +129,7 @@ function half(nat, dg, W, chars, labels, prot, wts) {
     lines.push(`${WXN[e]}・${gp(e)} ${sgn(d[e])}：${d[e] > 0 ? GUP[gp(e)] : GDN[gp(e)]}（${good ? "合喜用" : "犯忌"}）`);
   });
   return {
+    cats: cats(dg, W, d, sex),
     chars: chars.map((c, i) => `${c}(${shishen(dg, c)})${labels[i] ? "・" + labels[i] : ""}`).join("　"),
     hurt: hurt.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     gain: gain.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
@@ -142,8 +170,8 @@ function compute(inp0) {
   const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
   const months = B.monthsOf(YEAR).map((gz, i) => {
     const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
-    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan]);
-    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi]);
+    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex);
+    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
     const both = S.s + Z.s;
