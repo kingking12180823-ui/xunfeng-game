@@ -24,14 +24,31 @@ const md = d => `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 const score = v => Math.max(-2, Math.min(2, Math.round(v / 2.5) / 2));
 const sym = s => s >= 1 ? "◎ 好" : s > 0 ? "○ 平偏吉" : s === 0 ? "― 平" : s > -1.5 ? "☆ 平偏糟" : "★ 糟";
 
+const POSN = { 年干: "年干", 月干: "月干", 時干: "時干", 年支: "年支", 月支: "月支", 日支: "日支", 時支: "時支" };
+function noteText(x) {
+  switch (x.t) {
+    case "破化": return `${x.a}來生${x.pos}${x.b}的本氣，原本的合化被打破，${x.b}還原為${WXN[x.to]}（司螢居士：逢運還原）`;
+    case "外合": return `${x.a}${x.la ? "（" + x.la + "）" : ""}與${x.b}${x.lb ? "（" + x.lb + "）" : ""}相合，彼此牽絆，不再作用到命盤`;
+    case "外剋": return `${x.a}${x.la ? "（" + x.la + "）" : ""}剋掉${x.b}${x.lb ? "（" + x.lb + "）" : ""}，兩股外氣在外圍就互相抵消`;
+    case "合": return x.again ? `${x.a}也被${x.pos}${x.b}合住` : `${x.a}合走${x.pos}${x.b}，${x.b}暫時不作用，命盤重新流通`;
+    case "拆合": return `${x.a}剋${x.pos}${x.b}，拆開原本的合${x.mate ? "，" + x.mate + "被放出來" : ""}`;
+    case "一拍即合": return `原本隔開的${x.a}、${x.b}，因中間的字被帶走而相合`;
+    case "放出": return `${x.pos}${x.a}脫離原本的合，重新作用`;
+    case "新": return `${x.a}為本命所缺之${WXN[x.e]}`;
+    case "助": return `${x.a}助${WXN[x.e]}`;
+    default: return `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`;
+  }
+}
+
 function half(nat, dg, W, chars, labels) {
-  const o = B.outer(nat, chars);
+  const L = B.GAN.includes(chars[0]) ? "G" : "Z"; W = B.weights(nat, L).w;
+  const o = B.outer(nat, chars, labels);
   const es = [0, 1, 2, 3, 4], d = o.delta;
   const gp = e => B.groupOf(dg, e);
   const hurt = es.filter(e => d[e] < -0.25).sort((a, b) => d[a] - d[b]);
   const gain = es.filter(e => d[e] > 0.25).sort((a, b) => d[b] - d[a]);
   const top = d.indexOf(Math.max(...d));
-  const v = B.judge(nat, d), s = score(v);
+  const v = B.judge(nat, o), s = score(v);
   // 主要作用（依外氣作用紀錄）
   const rels = [];
   o.notes.forEach(x => {
@@ -53,7 +70,7 @@ function half(nat, dg, W, chars, labels) {
     v: Math.round(v * 10) / 10, s, sym: sym(s),
     main: rels[0] ? rels[0].t : "", mainD: rels[0] ? rels[0].d : "",
     lines,
-    notes: o.notes.map(x => x.t === "合" ? `${x.a}合${x.b}（${x.pos}，合而不化，各減半）` : x.t === "新" ? `${x.a}為本命所缺之${WXN[x.e]}` : `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`).join("、")
+    notes: [...new Set(o.notes.filter(x => !["助", "受剋"].includes(x.t)).map(noteText))].join("、")
   };
 }
 

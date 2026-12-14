@@ -79,7 +79,7 @@ function render(r){
  const B_=r.basis,Y=r.yearPlain;
  h+=`<div class="card"><h2>評分是怎麼來的（可給客人看）</h2>
  <p style="margin:0 0 6px"><b>第一步：看你本身的力量。</b>把八字裡每個字依五行計分（陽的字 2 分、陰的字 1 分），再把「幫你的」（${esc(B_.selfTxt)}，共 ${B_.selfSum} 分）跟「消耗你的」（共 ${B_.otherSum} 分）相比，結果是<b>${B_.strong?"偏強":"偏弱"}</b>。</p>
- <p style="margin:0 0 6px">${esc(B_.natPlain)}</p>
+ <p style="margin:0 0 6px">${esc(B_.natPlain)}</p>${B_.layerTxt ? `<p style="margin:0 0 6px">${esc(B_.layerTxt)}</p>` : ""}
  <p style="margin:0 0 6px"><b>第二步：定出你喜歡、怕的五行（生抑洩扶）。</b>太強的要洩、要壓；太弱的要補、要扶。所以每一種五行對你的「加權」是：</p>
  <table><tr>${B_.weights.map(x=>`<th>${x.w}・${x.pn}</th>`).join("")}</tr><tr>${B_.weights.map(x=>`<td class="${x.k>0?"good":"bad"}">${x.k>0?"喜，+":"忌，"}${x.k}</td>`).join("")}</tr></table>
  <p style="margin:6px 0 6px"><b>第三步：每半個月算一次。</b>把那半個月進來的字（當月的干支、丁未年的氣、你的大運）放進八字，看每種五行變多或變少多少，再乘上上面的加權後加總。喜的變多、忌的變少就是正分；反過來就是負分。</p>

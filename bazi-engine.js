@@ -88,7 +88,7 @@
     [0, 1, 2, 3, 4].forEach(a => { const b = ctl(a); if (live(a) && live(b) && !live(gen(a))) { if (upstream(b, a) && !(yangTop[a] && yangTop[b])) return; pairs.push([a, b]); } });
     pairs.sort((x, y) => ((yangTop[y[0]] && yangTop[y[1]]) - (yangTop[x[0]] && yangTop[x[1]])) || ((res[y[0]] - res[y[1]]) - (res[x[0]] - res[x[1]])));
     const used = new Set(), applied = [];
-    pairs.forEach(([a, b]) => { if (used.has(a) || used.has(b)) return; const r = res[a] - res[b]; res[a] = r; res[b] = -r; used.add(a); used.add(b); applied.push([a, b]); });
+    pairs.forEach(([a, b]) => { if (used.has(a) || used.has(b)) return; const atk = (!yangTop[a] && yangTop[b]) ? res[a] / 2 : res[a]; const r = atk - res[b]; res[a] = r; res[b] = -r; used.add(a); used.add(b); applied.push([a, b]); });
     pairs = applied;
     // 三方激戰：A 生 B、B 剋 C、C 剋 A（例：巳戌亥子）→ 水火土兩敗俱傷，皆論 0，並標示結構特殊
     const tri = [];
@@ -99,6 +99,7 @@
   }
 
   // 本命：pillars = ["甲子","丙寅","戊辰","庚午"]（年月日時；時可為 null）
+  // 天干、地支分開流通、各自計分（鄭文堡：干支分開來論；胡一鳴：天干喜忌與地支喜忌可以不同）
   function natal(pillars) {
     const P = pillars.filter(Boolean);
     const [y, m, d, h] = pillars;
@@ -106,49 +107,86 @@
     const stems = [item(y[0], "年干"), item(m[0], "月干"), dz]; if (h) stems.push(item(h[0], "時干"));
     const bra = [item(y[1], "年支"), item(m[1], "月支"), item(d[1], "日支")]; if (h) bra.push(item(h[1], "時支"));
     applyHe(stems, P); applyHe(bra, P);
-    const all = stems.concat(bra);
-    const f = flow(all);
-    return { dayGan: GAN.indexOf(d[0]), items: all, stems, bra, ...f, monthE: ZHI_WX[ZHI.indexOf(m[1])] };
+    const fG = flow(stems), fZ = flow(bra);
+    const score = [0, 1, 2, 3, 4].map(e => fG.score[e] + fZ.score[e]);
+    const special = fG.isolated.length + fZ.isolated.length > 1 || fG.tri.length + fZ.tri.length > 0 || !fG.heads.length || !fZ.heads.length;
+    return { dayGan: GAN.indexOf(d[0]), pillars: P, items: stems.concat(bra), stems, bra, score, scoreG: fG.score, scoreZ: fZ.score, fG, fZ, special, isolated: fG.isolated.concat(fZ.isolated), tri: fG.tri.concat(fZ.tri), heads: fG.heads.concat(fZ.heads), monthE: ZHI_WX[ZHI.indexOf(m[1])] };
   }
 
-  // 外氣（流年／流月）：本命生外氣為洩、外氣生本命為生、剋則相抵；合而不化減半
-  function outer(nat, dyn) {
-    const base = nat.score.slice(), d = [0, 0, 0, 0, 0], has = [0, 0, 0, 0, 0];
-    nat.items.forEach(x => has[x.e] = 1);
+  // 剋的力量：陰剋陽打五折（鄭文堡 SOP 陰剋陽無力、胡一鳴陰剋陽力小、黃冠寰異陰陽剋不盡；老師裁定 ×0.5）
+  const canKill = (a, b) => !(!a.yang && b.yang);
+  // 依本命某一層重建（被外氣合走、剋走的字暫時退出；逢運還原者回到原五行）
+  function rebuild(nat, isGan, removed, broken) {
+    const list = (isGan ? nat.stems : nat.bra).filter(x => !removed.has(x.pos)).map(x => { const y = item(x.ch, x.pos); if (x.skip) y.skip = true; return y; });
+    applyHe(list, nat.pillars);
+    list.forEach(x => { if (x.he === "化" && broken.has(x.pos)) { x.e = x.e0; x.s = x.base / 2; x.he = "合"; } });
+    return list;
+  }
+  const POS_ORDER = ["年干", "月干", "時干", "年支", "月支", "日支", "時支"];
+  // 外氣（流年／流月／大運）作用於本命某一層
+  // 1. 外氣先彼此作用：相合者互相牽絆、相剋者一傷一耗，都不再攻本命（鄭：動態優先作用；胡：外圍先發生；黃：先看外氣交互）
+  // 2. 外氣生本命合化字的原五行 → 還原（司螢：逢運還原）
+  // 3. 外氣合走本命字 → 該字暫時退出，本命重新流通（鄭：因合放財、龍頭被合；隔柱之字一拍即合）
+  // 4. 外氣剋本命合中之字 → 拆合，被剋者退出、合伴放出（鄭：流年拆本命合；胡：剋掉保鏢）
+  // 5. 剩下的外氣加入本命一起流通，與原本命比較得出增減
+  function outerLayer(nat, isGan, ds, notes) {
+    const base = isGan ? nat.scoreG : nat.scoreZ;
+    const free = () => ds.filter(x => !x.out && !x.bound);
+    for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) {
+      const a = ds[i], b = ds[j];
+      if (a.out || a.bound || b.out || b.bound) continue;
+      if (pairKey(a.ch, b.ch, isGan ? GAN_HE : ZHI_HE)) { a.bound = b.bound = true; notes.push({ t: "外合", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
+    }
+    const fx = free().sort((p, q) => (q.yang - p.yang));
+    fx.forEach(a => {
+      if (a.out) return;
+      const b = fx.find(b => b !== a && !b.out && ctl(a.e) === b.e && canKill(a, b));
+      if (b) { b.out = a.out = true; notes.push({ t: "外剋", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
+    });
+    const removed = new Set(), broken = new Set();
+    let list = rebuild(nat, isGan, removed, broken);
+    free().forEach(x => list.forEach(n => {
+      if (n.he === "化" && n.e !== n.e0 && !broken.has(n.pos) && gen(x.e) === n.e0) { broken.add(n.pos); notes.push({ t: "破化", a: x.ch, b: n.ch, pos: n.pos, from: n.e, to: n.e0 }); }
+    }));
+    list = rebuild(nat, isGan, removed, broken);
+    const order = n => POS_ORDER.indexOf(n.pos);
+    free().forEach(x => {
+      const n = list.filter(n => !n.skip && !n.he && !removed.has(n.pos) && pairKey(n.ch, x.ch, isGan ? GAN_HE : ZHI_HE)).sort((p, q) => order(p) - order(q))[0]
+        || list.find(n => removed.has(n.pos) && pairKey(n.ch, x.ch, isGan ? GAN_HE : ZHI_HE));
+      if (!n) return;
+      x.bound = true;
+      if (!removed.has(n.pos)) { removed.add(n.pos); notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e }); }
+      else notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e, again: true });
+    });
+    free().forEach(x => {
+      const n = list.filter(n => !n.skip && n.he === "合" && !removed.has(n.pos) && ctl(x.e) === n.e && canKill(x, n)).sort((p, q) => order(p) - order(q))[0];
+      if (!n) return;
+      const mate = list.find(m => m !== n && m.he === "合" && m.heWith === n.heWith && Math.abs(order(m) - order(n)) <= 2);
+      x.out = true; removed.add(n.pos);
+      notes.push({ t: "拆合", a: x.ch, b: n.ch, pos: n.pos, mate: mate ? mate.ch : "", e: n.e });
+      notes.push({ t: "剋", a: x.ch, e: n.e, v: x.s });
+    });
+    const before = rebuild(nat, isGan, new Set(), broken);
+    list = rebuild(nat, isGan, removed, broken);
+    const seenHe = new Set(); list.forEach(n => { if (n.he) { const was = before.find(b => b.pos === n.pos); if (was && !was.he && !seenHe.has(n.heWith + n.pos)) { const m = list.find(o => o !== n && o.heWith === n.heWith && o.he); if (m) seenHe.add(m.heWith + m.pos); notes.push({ t: "一拍即合", a: n.ch, b: m ? m.ch : "", pos: n.pos }); } } });
+    before.forEach(b => { if (b.he && !removed.has(b.pos)) { const now = list.find(n => n.pos === b.pos); if (now && !now.he) notes.push({ t: "放出", a: b.ch, pos: b.pos, e: b.e }); } });
+    const rem = free();
+    const has = [0, 0, 0, 0, 0]; list.forEach(n => { if (!n.skip) has[n.e] = 1; });
+    rem.forEach(x => {
+      if (has[x.e]) notes.push({ t: "助", a: x.ch, e: x.e }); else notes.push({ t: "新", a: x.ch, e: x.e, s: x.s });
+      const p = (x.e + 4) % 5; if (has[p]) notes.push({ t: "洩", a: x.ch, e: p, v: x.s });
+      if (has[gen(x.e)]) notes.push({ t: "生", a: x.ch, e: gen(x.e), v: x.s });
+      if (has[ctl(x.e)]) notes.push({ t: "剋", a: x.ch, e: ctl(x.e), v: x.yang || !list.some(n => n.e === ctl(x.e) && n.yang) ? x.s : x.s / 2 });
+      if (has[(x.e + 3) % 5]) notes.push({ t: "受剋", a: x.ch, e: (x.e + 3) % 5 });
+    });
+    const f = flow(list.concat(rem.map(x => { const y = item(x.ch, "外", "dyn"); return y; })));
+    return { delta: [0, 1, 2, 3, 4].map(e => f.score[e] - base[e]), removed: [...removed], broken: [...broken] };
+  }
+  function outer(nat, dyn, labels) {
     const notes = [];
-    // 司螢居士：本命合化，逢歲運年月來生「被化者原本五行」的氣，被化者還原，變成合而不化（分數減半）。
-    // 原例：甲己化土逢壬癸（水生甲木）還原；乙庚化金逢壬癸（水生乙木）還原；戊癸化火、丁壬化木逢庚辛（金生癸、壬）還原。
-    const broken = new Set();
-    nat.items.forEach(n => {
-      if (n.he !== "化" || n.e === n.e0 || broken.has(n)) return;
-      const killer = dyn.map(ch => item(ch, "外", "dyn")).find(x => gen(x.e) === n.e0);
-      if (!killer) return;
-      d[n.e] -= n.s; d[n.e0] += n.base / 2; broken.add(n);
-      notes.push({ t: "破化", a: killer.ch, b: n.ch, pos: n.pos, from: n.e, to: n.e0 });
-    });
-    dyn.forEach(ch => {
-      const x = item(ch, "外", "dyn");
-      // 合：與本命同層相合者（天干找天干、地支找地支），合而不化
-      const tgt = nat.items.find(n => n.gan === x.gan && !n.he && pairKey(n.ch, x.ch, x.gan ? GAN_HE : ZHI_HE));
-      let s = x.base;
-      if (tgt) { d[tgt.e] -= tgt.s / 2; s = x.base / 2; notes.push({ t: "合", a: x.ch, b: tgt.ch, pos: tgt.pos }); }
-      // 同五行：比劫助
-      if (has[x.e]) { d[x.e] += s; notes.push({ t: "助", a: x.ch, e: x.e }); }
-      else { d[x.e] += 0; notes.push({ t: "新", a: x.ch, e: x.e, s }); }
-      // 本命生外氣：洩
-      const p = (x.e + 4) % 5;
-      if (has[p] && base[p] > 0) { const take = Math.min(s, base[p] + d[p]); d[p] -= take; notes.push({ t: "洩", a: x.ch, e: p, v: take }); }
-      // 外氣生本命
-      const c = gen(x.e);
-      if (has[c]) { d[c] += s; notes.push({ t: "生", a: x.ch, e: c, v: s }); }
-      // 外氣剋本命
-      const k = ctl(x.e);
-      if (has[k]) { const v = Math.min(s, Math.max(base[k] + d[k], 0) + s); d[k] -= s; notes.push({ t: "剋", a: x.ch, e: k, v: s }); }
-      // 本命剋外氣
-      const kk = (x.e + 3) % 5;
-      if (has[kk]) { d[kk] -= s / 2; notes.push({ t: "受剋", a: x.ch, e: kk }); }
-    });
-    return { delta: d, notes };
+    const ds = dyn.map((ch, i) => Object.assign(item(ch, "外", "dyn"), { k: i, lab: labels ? labels[i] : "" }));
+    const G = outerLayer(nat, true, ds.filter(x => x.gan), notes), Z = outerLayer(nat, false, ds.filter(x => !x.gan), notes);
+    return { delta: [0, 1, 2, 3, 4].map(e => G.delta[e] + Z.delta[e]), dG: G.delta, dZ: Z.delta, notes };
   }
 
   const SS = ["比肩", "劫財", "食神", "傷官", "偏財", "正財", "七殺", "正官", "偏印", "正印"];
@@ -187,20 +225,23 @@
   const KEY_MONTHS = QI2027.map((q, i) => q.length ? -1 : i).filter(i => i >= 0);
 
   // 生抑洩扶：日主（比劫＋印）強者喜食傷洩、財耗、官殺抑；弱者喜印生、比劫扶
-  function weights(nat) {
-    const de = GAN_WX[nat.dayGan], s = nat.score;
+  // layer：G＝天干、Z＝地支、省略＝合計（天干地支各自定強弱喜忌）
+  function weights(nat, layer) {
+    const de = GAN_WX[nat.dayGan], s = layer === "G" ? nat.scoreG : layer === "Z" ? nat.scoreZ : nat.score;
     const self = s[de] + s[(de + 4) % 5], other = s.reduce((a, b) => a + b, 0) - self;
     const strong = self >= other;
     const W = strong ? { 比劫: -1, 印星: -1, 食傷: 1.2, 財星: 1, 官殺: 0.8 } : { 比劫: 1, 印星: 1.2, 食傷: -1, 財星: -1, 官殺: -1.2 };
     return { strong, w: [0, 1, 2, 3, 4].map(e => W[groupOf(nat.dayGan, e)]) };
   }
-  function xiji(nat) {
-    const { strong, w } = weights(nat), es = [0, 1, 2, 3, 4];
+  function xiji(nat, layer) {
+    const { strong, w } = weights(nat, layer), es = [0, 1, 2, 3, 4];
     return { strong, xi: es.filter(e => w[e] > 0).sort((a, b) => w[b] - w[a]), ji: es.filter(e => w[e] < 0).sort((a, b) => w[a] - w[b] || (groupOf(nat.dayGan, a) === "比劫" ? -1 : 1)) };
   }
-  function judge(nat, delta) {
-    const { w } = weights(nat);
-    return delta.reduce((v, d, e) => v + d * w[e], 0);
+  // judge(nat, outer結果)：天干增減×天干喜忌＋地支增減×地支喜忌；judge(nat, 陣列, layer)：單層
+  function judge(nat, d, layer) {
+    if (d && d.dG) return judge(nat, d.dG, "G") + judge(nat, d.dZ, "Z");
+    const { w } = weights(nat, layer);
+    return d.reduce((v, x, e) => v + x * w[e], 0);
   }
 
   function year2027(pillars) {
@@ -211,11 +252,11 @@
     const months = MONTHS2027.map((gz, i) => {
       const dyn = [gz[0], gz[1]].concat(QI2027[i]);
       const o = outer(nat, dyn);
-      return { i, gz, key: KEY_MONTHS.includes(i), v: judge(nat, o.delta) * (KEY_MONTHS.includes(i) ? 1.3 : 1) };
+      return { i, gz, key: KEY_MONTHS.includes(i), v: judge(nat, o) * (KEY_MONTHS.includes(i) ? 1.3 : 1) };
     });
     const sorted = months.slice().sort((a, b) => a.v - b.v);
-    const special = nat.isolated.length > 1 || nat.tri.length > 0 || nat.heads.length === 0;
-    return { nat, year: y, axis: rank[0], rank, months, warn: sorted.slice(0, 2).map(m => m.i).sort((a, b) => a - b), best: sorted[11].i, total: judge(nat, y.delta), special };
+    const special = nat.special;
+    return { nat, year: y, axis: rank[0], rank, months, warn: sorted.slice(0, 2).map(m => m.i).sort((a, b) => a - b), best: sorted[11].i, total: judge(nat, y), special };
   }
 
   const API = { GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };

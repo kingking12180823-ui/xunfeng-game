@@ -63,14 +63,31 @@ function plainOf(dg, W, d, v, s, prot) {
   return { R: R_, head, an, short: `${vd}，${items[0].ev.split("，")[0]}` };
 }
 
+const POSN = { 年干: "年干", 月干: "月干", 時干: "時干", 年支: "年支", 月支: "月支", 日支: "日支", 時支: "時支" };
+function noteText(x) {
+  switch (x.t) {
+    case "破化": return `${x.a}來生${x.pos}${x.b}的本氣，原本的合化被打破，${x.b}還原為${WXN[x.to]}（司螢居士：逢運還原）`;
+    case "外合": return `${x.a}${x.la ? "（" + x.la + "）" : ""}與${x.b}${x.lb ? "（" + x.lb + "）" : ""}相合，彼此牽絆，不再作用到命盤`;
+    case "外剋": return `${x.a}${x.la ? "（" + x.la + "）" : ""}剋掉${x.b}${x.lb ? "（" + x.lb + "）" : ""}，兩股外氣在外圍就互相抵消`;
+    case "合": return x.again ? `${x.a}也被${x.pos}${x.b}合住` : `${x.a}合走${x.pos}${x.b}，${x.b}暫時不作用，命盤重新流通`;
+    case "拆合": return `${x.a}剋${x.pos}${x.b}，拆開原本的合${x.mate ? "，" + x.mate + "被放出來" : ""}`;
+    case "一拍即合": return `原本隔開的${x.a}、${x.b}，因中間的字被帶走而相合`;
+    case "放出": return `${x.pos}${x.a}脫離原本的合，重新作用`;
+    case "新": return `${x.a}為本命所缺之${WXN[x.e]}`;
+    case "助": return `${x.a}助${WXN[x.e]}`;
+    default: return `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`;
+  }
+}
+
 function half(nat, dg, W, chars, labels, prot) {
-  const o = B.outer(nat, chars);
+  const L = B.GAN.includes(chars[0]) ? "G" : "Z"; W = B.weights(nat, L).w;
+  const o = B.outer(nat, chars, labels);
   const es = [0, 1, 2, 3, 4], d = o.delta;
   const gp = e => B.groupOf(dg, e);
   const hurt = es.filter(e => d[e] < -0.25).sort((a, b) => d[a] - d[b]);
   const gain = es.filter(e => d[e] > 0.25).sort((a, b) => d[b] - d[a]);
   const top = d.indexOf(Math.max(...d));
-  const v = B.judge(nat, d), s = score(v);
+  const v = B.judge(nat, o), s = score(v);
   // 主要作用（依外氣作用紀錄）
   const rels = [];
   o.notes.forEach(x => {
@@ -93,7 +110,7 @@ function half(nat, dg, W, chars, labels, prot) {
     calc: [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.01).map(e => `${WXN[e]}${d[e] > 0 ? "+" : ""}${Math.round(d[e] * 100) / 100}×(${W[e]})`).join("　＋　") + `　＝ ${Math.round(v * 10) / 10}　→ ÷5 取到 0.5 ＝ ${s}`,
     main: rels[0] ? rels[0].t : "", mainD: rels[0] ? rels[0].d : "",
     lines,
-    notes: o.notes.map(x => x.t === "破化" ? `${x.a}來生${x.pos}${x.b}的本氣，原本的合化被打破，${x.b}還原為${WXN[x.to]}（司螢居士：逢運還原）` : x.t === "合" ? `${x.a}合${x.b}（${x.pos}，合而不化，各減半）` : x.t === "新" ? `${x.a}為本命所缺之${WXN[x.e]}` : `${x.a}${x.t}${WXN[x.e]}${x.v ? "（" + r5(x.v) + "）" : ""}`).join("、")
+    notes: [...new Set(o.notes.filter(x => !["助", "受剋"].includes(x.t)).map(noteText))].join("、")
   };
 }
 
@@ -124,15 +141,17 @@ function compute(inp) {
   // 評分基準（給客人看）
   const selfE = [0, 1, 2, 3, 4].filter(e => ["比劫", "印星"].includes(B.groupOf(dg, e)));
   const selfSum = selfE.reduce((a, e) => a + nat.score[e], 0), otherSum = nat.score.reduce((a, b) => a + b, 0) - selfSum;
+  const sG = B.weights(nat, "G").strong, sZ = B.weights(nat, "Z").strong;
+  const layerTxt = `細分來看：天干（看得見的事、外在表現）${sG ? "偏強" : "偏弱"}，地支（私下、內在、家裡）${sZ ? "偏強" : "偏弱"}${sG === sZ ? "，裡外一致" : "，裡外需求不同，所以上半月與下半月的喜忌會不一樣"}。`;
   const basis = {
-    strong: XJ.strong, selfSum, otherSum,
+    strong: XJ.strong, selfSum, otherSum, strongG: sG, strongZ: sZ, layerTxt,
     selfTxt: selfE.map(e => `${WXN[e]}（${PN[B.groupOf(dg, e)]}）${nat.score[e]}分`).join("＋"),
     weights: [0, 1, 2, 3, 4].map(e => ({ w: WXN[e], g: B.groupOf(dg, e), pn: PN[B.groupOf(dg, e)], k: W[e] })).sort((a, b) => b.k - a.k),
     natPlain: XJ.strong
       ? "你本身的力量偏強，像電量滿格的手機：最需要的是把電用出去（表現、賺錢、承擔責任），最怕再一直充電（同類競爭、靠山太多）。"
       : "你本身的力量偏弱，像電量偏低的手機：最需要的是充電（貴人、朋友幫忙），最怕同時開太多程式（花錢、表現、壓力一起來）。"
   };
-  const yv = B.judge(nat, rd.r.year.delta), ys = score(yv), yp = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
+  const yv = B.judge(nat, rd.r.year), ys = score(yv), yp = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
   const halves = []; months.forEach(m => { halves.push({ m, h: "上半月", s: m.S.v }); halves.push({ m, h: "下半月", s: m.Z.v }); });
   const best = halves.slice().sort((a, b) => b.s - a.s).slice(0, 2), worst = halves.slice().sort((a, b) => a.s - b.s).slice(0, 2);
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;
