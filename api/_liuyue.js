@@ -144,7 +144,11 @@ function compute(inp) {
   const selfSum = selfE.reduce((a, e) => a + nat.score[e], 0), otherSum = nat.score.reduce((a, b) => a + b, 0) - selfSum;
   const sG = B.weights(nat, "G").strong, sZ = B.weights(nat, "Z").strong;
   const layerTxt = `細分來看：天干（看得見的事、外在表現）${sG ? "偏強" : "偏弱"}，地支（私下、內在、家裡）${sZ ? "偏強" : "偏弱"}${sG === sZ ? "，裡外一致" : "，裡外需求不同，所以上半月與下半月的喜忌會不一樣"}。`;
+  const TH = B.tiaohou(nat);
+  const thTxt = TH === "冬" ? "調候：你生在寒冷的月份（亥子丑寅月），命盤像冬天的田，最需要火（太陽）來暖；遇到金、水多的月份容易提不起勁、事情卡住，遇到火的月份比較順。這一點已算進每個月的分數。"
+    : TH === "夏" ? "調候：你生在炎熱的月份（巳午未月），命盤像夏天的田，最需要水來潤，尤其地支（私下、身體）的水；遇到火、燥土多的月份容易急躁、上火，遇到水的月份比較順。這一點已算進每個月的分數。" : "";
   const basis = {
+    tiaohou: TH, thTxt,
     strong: XJ.strong, selfSum, otherSum, strongG: sG, strongZ: sZ, layerTxt,
     selfTxt: selfE.map(e => `${WXN[e]}（${PN[B.groupOf(dg, e)]}）${nat.score[e]}分`).join("＋"),
     weights: [0, 1, 2, 3, 4].map(e => ({ w: WXN[e], g: B.groupOf(dg, e), pn: PN[B.groupOf(dg, e)], k: W[e] })).sort((a, b) => b.k - a.k),

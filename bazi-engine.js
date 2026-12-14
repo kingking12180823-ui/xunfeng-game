@@ -240,13 +240,20 @@
   const KEY_MONTHS = QI2027.map((q, i) => q.length ? -1 : i).filter(i => i >= 0);
 
   // 生抑洩扶：日主（比劫＋印）強者喜食傷洩、財耗、官殺抑；弱者喜印生、比劫扶
+  const TH_WIN = [0, 1, 0, -0.4, -0.6], TH_SUM = [0, -0.6, -0.3, 0.3, 1];
+  function tiaohou(nat) { const z = nat.bra && nat.bra[1] && nat.bra[1].ch; return "亥子丑寅".includes(z) ? "冬" : "巳午未".includes(z) ? "夏" : ""; }
   // layer：G＝天干、Z＝地支、省略＝合計（天干地支各自定強弱喜忌）
   function weights(nat, layer) {
     const de = GAN_WX[nat.dayGan], s = layer === "G" ? nat.scoreG : layer === "Z" ? nat.scoreZ : nat.score;
     const self = s[de] + s[(de + 4) % 5], other = s.reduce((a, b) => a + b, 0) - self;
     const strong = self >= other;
     const W = strong ? { 比劫: -1, 印星: -1, 食傷: 1.2, 財星: 1, 官殺: 0.8 } : { 比劫: 1, 印星: 1.2, 食傷: -1, 財星: -1, 官殺: -1.2 };
-    return { strong, w: [0, 1, 2, 3, 4].map(e => W[groupOf(nat.dayGan, e)]) };
+    const w = [0, 1, 2, 3, 4].map(e => W[groupOf(nat.dayGan, e)]);
+    // 調候（司螢、胡一鳴；老師裁定 12/14）：亥子丑寅月生要火暖局、怕金水；巳午未月生要水潤局、怕火與燥土。春秋不論。
+    // 夏天調候以地支的水為主（司螢：天干水只是外表），天干層減半。
+    const th = tiaohou(nat);
+    if (th) { const k = th === "夏" && layer === "G" ? 0.5 : 1; (th === "冬" ? TH_WIN : TH_SUM).forEach((v, e) => { w[e] += v * k; }); }
+    return { strong, w, th };
   }
   function xiji(nat, layer) {
     const { strong, w } = weights(nat, layer), es = [0, 1, 2, 3, 4];
@@ -274,6 +281,6 @@
     return { nat, year: y, axis: rank[0], rank, months, warn: sorted.slice(0, 2).map(m => m.i).sort((a, b) => a - b), best: sorted[11].i, total: judge(nat, y), special };
   }
 
-  const API = { yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
+  const API = { tiaohou, yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
   if (typeof module !== "undefined") module.exports = API; else root.XFBazi = API;
 })(typeof window !== "undefined" ? window : globalThis);
