@@ -135,12 +135,13 @@
     for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) {
       const a = ds[i], b = ds[j];
       if (a.out || a.bound || b.out || b.bound) continue;
+      if (a.lab && a.lab === b.lab && /年.氣/.test(a.lab)) continue; // 同年並氣：彼此不互動（司螢）
       if (pairKey(a.ch, b.ch, isGan ? GAN_HE : ZHI_HE)) { a.bound = b.bound = true; notes.push({ t: "外合", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
     }
     const fx = free().sort((p, q) => (q.yang - p.yang));
     fx.forEach(a => {
       if (a.out) return;
-      const b = fx.find(b => b !== a && !b.out && ctl(a.e) === b.e && canKill(a, b));
+      const b = fx.find(b => b !== a && !b.out && ctl(a.e) === b.e && canKill(a, b) && !(a.lab && a.lab === b.lab && /年.氣/.test(a.lab)));
       if (b) { b.out = a.out = true; notes.push({ t: "外剋", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
     });
     const removed = new Set(), broken = new Set();
@@ -250,8 +251,8 @@
     const dg = nat.dayGan;
     const rank = [0, 1, 2, 3, 4].map(e => ({ e, g: groupOf(dg, e), d: y.delta[e], base: nat.score[e] })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
     const months = MONTHS2027.map((gz, i) => {
-      const dyn = [gz[0], gz[1]].concat(QI2027[i]);
-      const o = outer(nat, dyn);
+      const q = qiOf("丁未", i), dyn = [gz[0], gz[1]].concat(q.gan, q.zhi);
+      const o = outer(nat, dyn, ["月干", "月支"].concat(q.gan.map(() => "年干氣"), q.zhi.map(() => "年支氣")));
       return { i, gz, key: KEY_MONTHS.includes(i), v: judge(nat, o) * (KEY_MONTHS.includes(i) ? 1.3 : 1) };
     });
     const sorted = months.slice().sort((a, b) => a.v - b.v);
