@@ -71,7 +71,7 @@ function render(r){
  let h=`<div class="card"><h2>本命</h2><table><tr><th></th>${N.map(n=>`<th>${n}</th>`).join("")}</tr>
  <tr><th>干支</th>${P.map(p=>`<td style="font-size:18px">${p||"—"}</td>`).join("")}</tr>
  <tr><th>十神</th>${r.tenGods.map(t=>`<td>${t?t.join("／"):"—"}</td>`).join("")}</tr></table>
- <p style="margin:8px 0 0">國曆 ${r.input.y}/${r.input.m}/${r.input.d} ${r.input.hour==null?"時辰不詳":String(r.input.hour).padStart(2,"0")+":"+String(r.input.minute).padStart(2,"0")}　農曆 ${esc(r.lunar)}　${r.input.sex==="m"?"乾造":"坤造"}</p>
+ <p style="margin:8px 0 0">國曆 ${r.input.y}/${r.input.m}/${r.input.d} ${r.input.hour==null?"時辰不詳":String(r.input.hour).padStart(2,"0")+":"+String(r.input.minute).padStart(2,"0")}　農曆 ${esc(r.lunar)}　${r.input.sex==="m"?"乾造":"坤造"}${r.dst?'　<span class="err">日光節約時間，已減 1 小時排盤</span>':""}</p>
  <p style="margin:4px 0">五行分數：${r.score.map(x=>`${x.w}（${x.g}）${x.s}`).join("　")}</p>
  <p style="margin:4px 0">日主${r.strong?"偏強":"偏弱"}　喜：${r.xi.join("、")}　忌：${r.ji.join("、")}${r.special?'　<span class="err">結構特殊，需人工判斷</span>':""}</p></div>`;
  h+=`<div class="card"><h2>大運</h2><p style="margin:0 0 6px">${esc(r.dayun.text)}（${r.dayun.forward?"順":"逆"}行，起運 ${r.dayun.start}）　丁未年行運：<b>${r.dayun.cur}</b></p>

@@ -98,7 +98,7 @@ function half(nat, dg, W, chars, labels, prot) {
 }
 
 function compute(inp) {
-  const P = C.pillars(inp.y, inp.m, inp.d, inp.hour, inp.minute || 0).pillars;
+  const PR = C.pillars(inp.y, inp.m, inp.d, inp.hour, inp.minute || 0), P = PR.pillars;
   const DY = C.dayun(inp.y, inp.m, inp.d, inp.hour == null ? 12 : inp.hour, inp.sex, inp.minute || 0);
   const nat = B.natal(P), dg = nat.dayGan, XJ = B.xiji(nat), W = B.weights(nat).w;
   const lun = C.lunar(inp.y, inp.m, inp.d);
@@ -138,7 +138,7 @@ function compute(inp) {
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;
   const yearTell = `整年來看，${yp.head}。${basis.natPlain.split("：")[0]}。全年最好的時段是${best.map(nm).join("、")}；最要小心的是${worst.map(nm).join("、")}。`;
   return {
-    input: inp, pillars: P,
+    input: inp, pillars: P, dst: !!PR.dst,
     lunar: `${lun.leap ? "閏" : ""}${lun.month}月${lun.day}日`,
     tenGods: P.map(p => p ? [shishen(dg, p[0]), shishen(dg, p[1])] : null),
     score: WXN.map((w, e) => ({ w, g: B.groupOf(dg, e), s: nat.score[e] })),

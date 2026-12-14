@@ -368,6 +368,7 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();$("err").textConte
  const yy=(m<=2&&lA<315&&lA>=240)?y-1:y,zi=((yy-4)%12+12)%12,sx=SX[zi];
  const mi=monthIdx(lA),medge=hk===null&&monthIdx(l0)!==monthIdx(l1),edge=medge&&m===2;
  const S=SXD[sx];
+ const DSTW=[[1945,1951,501,930],[1952,1952,301,1031],[1953,1954,401,1031],[1955,1959,401,930],[1960,1961,601,930],[1974,1975,401,930],[1979,1979,701,930]],isDst=hk!==null&&DSTW.some(([a,b,f,t])=>y>=a&&y<=b&&m*100+d>=f&&m*100+d<=t);
  const sex=(document.querySelector('input[name=sex]:checked')||{}).value;
  if(!sex){$("err").textContent="請選擇性別";return}
  try{XF.saveProfile({birth:v,hour:hv,sex})}catch(e){}
@@ -384,7 +385,7 @@ $("f").addEventListener("submit",async e=>{e.preventDefault();$("err").textConte
  const R=o.r,XJ=XFBazi.xiji(R.nat);
  window._o=o;
  $("rTitle").textContent=gan+wx+"日主｜"+o.axisLine;
- $("rTags").innerHTML='<span class="tag">屬'+sx+'</span><span class="tag">日主'+(XJ.strong?"偏強":"偏弱")+'</span>'+(hz?'':'<span class="tag">時辰未填</span>')+(medge?'<span class="tag">生日逢節氣交界</span>':'');
+ $("rTags").innerHTML='<span class="tag">屬'+sx+'</span><span class="tag">日主'+(XJ.strong?"偏強":"偏弱")+'</span>'+(hz?'':'<span class="tag">時辰未填</span>')+(medge?'<span class="tag">生日逢節氣交界</span>':'')+(isDst?'<span class="tag">日光節約時間出生：鐘錶快一小時，時柱請老師細排</span>':'');
  $("rAxis").textContent=o.axisLine;
  $("rAxisS").textContent=o.main?o.main.d:(o.sec.事業&&o.sec.事業.d)||"";
  $("rSpecial").hidden=!o.special;

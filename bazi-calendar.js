@@ -47,8 +47,18 @@
   const gz = i => GAN[i % 10] + ZHI[i % 12];
   const idxOf = s => { for (let i = 0; i < 60; i++) if (gz(i) === s) return i; return -1; };
 
-  // 四柱：hour 為 0–23 的鐘錶時（null＝不知時辰）
-  function pillars(y, m, d, hour, minute = 0) {
+  // 台灣日光節約／夏令時間（司螢居士講授本 p.31「我國應用日光節約的時間歷年起迄日期表」）：期間內鐘錶快 1 小時
+  const DST_TW = [[1945, 1951, 501, 930], [1952, 1952, 301, 1031], [1953, 1954, 401, 1031], [1955, 1959, 401, 930],
+    [1960, 1961, 601, 930], [1974, 1975, 401, 930], [1979, 1979, 701, 930]];
+  const dstTW = (y, m, d) => DST_TW.some(([a, b, f, t]) => y >= a && y <= b && m * 100 + d >= f && m * 100 + d <= t);
+
+  // 四柱：hour 為 0–23 的鐘錶時（null＝不知時辰）；日光節約期間自動減 1 小時
+  function pillars(y, m, d, hour, minute = 0, raw) {
+    if (hour != null && !raw && dstTW(y, m, d)) {
+      const t = new Date(Date.UTC(y, m - 1, d, hour, minute) - 3600e3);
+      const r = pillars(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), true);
+      r.dst = true; return r;
+    }
     const h = hour == null ? 12 : hour + minute / 60, jd = jdOf(y, m, d, h), L = sunLon(jd);
     let yy = y; if (jd < jieJd(y, 0)) yy = y - 1;
     const ygi = ((yy - 4) % 10 + 10) % 10, yzi = ((yy - 4) % 12 + 12) % 12;
@@ -134,6 +144,6 @@
     return { month: num, day: day - localDay(newMoon(kc)) + 1, leap };
   }
 
-  const API = { GAN, ZHI, JIE, jdOf, fromJd, sunLon, termAt, jieJd, pillars, dayun, current, lunar, gz, idxOf };
+  const API = { dstTW, GAN, ZHI, JIE, jdOf, fromJd, sunLon, termAt, jieJd, pillars, dayun, current, lunar, gz, idxOf };
   if (typeof module !== "undefined") module.exports = API; else root.XFCal = API;
 })(typeof window !== "undefined" ? window : globalThis);
