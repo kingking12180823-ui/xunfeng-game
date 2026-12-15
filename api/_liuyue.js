@@ -3,6 +3,7 @@ const B = require("../bazi-engine.js");
 const C = require("../bazi-calendar.js");
 global.XFBazi = B;
 const R = require("./_reading-lib.js");
+const HU = require("./_hu.js");
 
 const GAN = "甲乙丙丁戊己庚辛壬癸", ZHI = "子丑寅卯辰巳午未申酉戌亥";
 const GWX = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4], ZWX = [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4];
@@ -141,7 +142,18 @@ function relCards(dg, W, hits, sex, labels) {
   return { 關係家庭: mk("關係家庭", out.家), 人際: mk("人際", out.人) };
 }
 
-function half(nat, dg, W, chars, labels, prot, wts, sex) {
+// 白話結論改由應事組成（胡一鳴：哪個字受傷、哪個字集氣就是應事），不套固定句子；比喻層沿用
+function huPlain(hu, v, s, base) {
+  const R_ = ratio(v), top = hu.main.slice(0, 2);
+  if (!top.length) return Object.assign({}, base, { head: base.head.replace(/：.*/, "：這半月外來的字沒有作用到你命中的字，照原本步調"), short: "平順，照原步調" });
+  if (R_.flat) { R_.g = top[0].good ? 55 : 45; R_.x = 100 - R_.g; R_.flat = false; }
+  const vd = s === 0 ? (R_.g > 50 ? "平偏吉" : "平偏糟") : verdict(s);
+  const head = `${vd}（吉${R_.g}／凶${R_.x}）：` + top.map((e, k) => e.core + (k === 0 && e.cont ? "（" + e.cont + "）" : "") + (e.good ? "〔有利〕" : "〔不利〕")).join("；")
+    + (hu.ext.length ? "。另外，" + hu.ext.map(e => e.core).join("；") : "");
+  return { R: R_, head, an: base.an, short: `${vd}，${top[0].core.split("：").slice(-1)[0].split("，")[0]}` };
+}
+
+function half(nat, dg, W, chars, labels, prot, wts, sex, hctx) {
   const L = B.GAN.includes(chars[0]) ? "G" : "Z"; W = B.weights(nat, L).w;
   const o = B.outer(nat, chars, labels, wts);
   const es = [0, 1, 2, 3, 4], d = o.delta;
@@ -163,13 +175,14 @@ function half(nat, dg, W, chars, labels, prot, wts, sex) {
     const good = d[e] * W[e] > 0;
     lines.push(`${WXN[e]}・${gp(e)} ${sgn(d[e])}：${d[e] > 0 ? GUP[gp(e)] : GDN[gp(e)]}（${good ? "合喜用" : "犯忌"}）`);
   });
+  const hu = HU.read(Object.assign({}, hctx, { dg, W, nat }), o, d);
+  const pl = huPlain(hu, v, s, plainOf(dg, W, d, v, s, prot));
   return {
-    cats: (() => { const rc = relCards(dg, W, o.hits || [], sex, labels); return cats(dg, W, d, sex).map(c => rc[c.name] || c); })(),
     chars: chars.map((c, i) => `${c}(${shishen(dg, c)})${labels[i] ? "・" + labels[i] : ""}`).join("　"),
     hurt: hurt.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     gain: gain.map(e => WXN[e] + sgn(d[e])).join("、") || "—",
     jq: d[top] > 0.25 ? `${WXN[top]}・${gp(top)}` : "—（氣散）",
-    v: Math.round(v * 10) / 10, s, sym: sym(s), plain: plainOf(dg, W, d, v, s, prot),
+    cats: hu.cats, ev: hu.evs, v: Math.round(v * 10) / 10, s, sym: sym(s), plain: pl,
     calc: [0, 1, 2, 3, 4].filter(e => Math.abs(d[e]) > 0.01).map(e => `${WXN[e]}${d[e] > 0 ? "+" : ""}${Math.round(d[e] * 100) / 100}×(${W[e]})`).join("　＋　") + `　＝ ${Math.round(v * 10) / 10}　→ ÷5 取到 0.5 ＝ ${s}`,
     main: rels[0] ? rels[0].t : "", mainD: rels[0] ? rels[0].d : "",
     lines,
@@ -203,10 +216,13 @@ function compute(inp0) {
   const natZ = P.map(p => p ? p[1] : null);
   // 天干的食傷、印星（不含日主）＝遇凶時的保護力量（司螢居士）
   const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
+  const AGE = YEAR - inp.y, PREV = {}, INJ = HU.natalInjury(nat);
   const months = B.monthsOf(YEAR).map((gz, i) => {
     const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
-    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex);
-    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex);
+    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月上半" });
+    HU.remember(PREV, S.ev, gz + "月上半", i);
+    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月下半" });
+    HU.remember(PREV, Z.ev, gz + "月下半", i);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
     const both = S.s + Z.s;
@@ -214,6 +230,10 @@ function compute(inp0) {
     const tell = `國曆 ${md(jie[i])}～${md(jie[i + 1])}：上半月${S.plain.short}；下半月${Z.plain.short}。${adv}`;
     return { i, gz, from: md(jie[i]), to: md(jie[i + 1]), yun: y.gz, S, Z, zr, key: KM.includes(i), tell };
   });
+  // 本命的病（胡一鳴：原局的傷要運年月引動才應驗）
+  const trig = {}; months.forEach(m => ["S", "Z"].forEach(k => m[k].ev.filter(e => e.selfInj).forEach(e => e.src.split("；").forEach(sx => { const pos = sx.slice(0, 2); (trig[pos] = trig[pos] || []).push(m.gz + (k === "S" ? "上半" : "下半")); }))));
+  const sick = Object.keys(INJ).filter(k => k[0] !== "@").map(pos => { const it = nat.items.find(x => x.pos === pos), ss = HU.shishen(dg, it.ch), g = B.groupOf(dg, it.e), kin = HU.kinOf(ss, inp.sex, AGE, pos), xi = W[it.e] > 0;
+    return `${pos}${it.ch}${ss}被${INJ[pos]}${HU.shishen(dg, INJ[pos])}剋：${HU.MATTER[g][HU.stageOf(AGE)].split("、").slice(0, 2).join("、")}${kin ? "（" + kin + "）" : ""}先天有傷${xi ? "，又是你用得到的，是命中的「病」" : ""}；${trig[pos] ? "今年在" + [...new Set(trig[pos])].join("、") + "被引動" : "今年沒有被引動"}`; });
   const rd = R.read(P, inp.sex, YEAR);
   const cur = yunAt(new Date(Date.UTC(YEAR, 6, 1)));
   // 評分基準（給客人看）
@@ -225,7 +245,7 @@ function compute(inp0) {
   const thTxt = TH === "冬" ? "調候：你生在寒冷的月份（亥子丑寅月），命盤像冬天的田，最需要火（太陽）來暖；遇到金、水多的月份容易提不起勁、事情卡住，遇到火的月份比較順。這一點已算進每個月的分數。"
     : TH === "夏" ? "調候：你生在炎熱的月份（巳午未月），命盤像夏天的田，最需要水來潤，尤其地支（私下、身體）的水；遇到火、燥土多的月份容易急躁、上火，遇到水的月份比較順。這一點已算進每個月的分數。" : "";
   const basis = {
-    tiaohou: TH, thTxt,
+    tiaohou: TH, thTxt, sick,
     strong: XJ.strong, selfSum, otherSum, strongG: sG, strongZ: sZ, layerTxt,
     selfTxt: selfE.map(e => `${WXN[e]}（${PN[B.groupOf(dg, e)]}）${nat.score[e]}分`).join("＋"),
     weights: [0, 1, 2, 3, 4].map(e => ({ w: WXN[e], g: B.groupOf(dg, e), pn: PN[B.groupOf(dg, e)], k: W[e] })).sort((a, b) => b.k - a.k),

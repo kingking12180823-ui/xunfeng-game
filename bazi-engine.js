@@ -156,7 +156,7 @@
         || list.find(n => removed.has(n.pos) && pairKey(n.ch, x.ch, isGan ? GAN_HE : ZHI_HE));
       if (!n) return;
       x.bound = true;
-      if (!removed.has(n.pos)) { removed.add(n.pos); notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e }); }
+      if (!removed.has(n.pos)) { removed.add(n.pos); notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e, la: x.lab, k: x.k, s: x.s }); }
       else notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e, again: true });
     });
     free().forEach(x => {
@@ -164,7 +164,7 @@
       if (!n) return;
       const mate = list.find(m => m !== n && m.he === "合" && m.heWith === n.heWith && Math.abs(order(m) - order(n)) <= 2);
       x.out = true; removed.add(n.pos);
-      notes.push({ t: "拆合", a: x.ch, b: n.ch, pos: n.pos, mate: mate ? mate.ch : "", e: n.e });
+      notes.push({ t: "拆合", a: x.ch, b: n.ch, pos: n.pos, mate: mate ? mate.ch : "", e: n.e, la: x.lab, k: x.k, s: x.s });
       notes.push({ t: "剋", a: x.ch, e: n.e, v: x.s });
     });
     const before = rebuild(nat, isGan, new Set(), broken);
@@ -182,7 +182,7 @@
     });
     // 逐字受傷或得利（胡一鳴：看哪件事，就看代表那件事的字受傷或得利）
     const hits = [];
-    notes.forEach(nt => { if ((nt.t === "合" && !nt.again) || nt.t === "拆合") { const x = ds.find(d => d.ch === nt.a); const n0 = (isGan ? nat.stems : nat.bra).find(n => n.pos === nt.pos); if (n0 && !hits.some(h => h.pos === nt.pos && h.ev === nt.t)) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t === "合" ? "合走" : "拆合", by: nt.a, byLab: x ? x.lab : "", k: x ? x.k : -1, s: x ? x.s : 1, dir: -1 }); } });
+    notes.forEach(nt => { if ((nt.t === "合" && !nt.again) || nt.t === "拆合") { const n0 = (isGan ? nat.stems : nat.bra).find(n => n.pos === nt.pos); if (n0 && nt.k != null && !hits.some(h => h.pos === nt.pos && (h.ev === "合走" || h.ev === "拆合"))) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t === "合" ? "合走" : "拆合", by: nt.a, byLab: nt.la || "", k: nt.k, s: nt.s || 1, dir: -1 }); } });
     notes.forEach(nt => { if (nt.t === "放出" || nt.t === "一拍即合") { const n0 = list.find(n => n.pos === nt.pos); if (n0) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t, by: "", byLab: "", k: -1, s: 0.5, dir: nt.t === "放出" ? 1 : -1 }); } });
     list.filter(n => !n.skip).forEach(n => rem.forEach(x => {
       let ev = null, dir = 0, v = x.s, guard = "";

@@ -1,0 +1,263 @@
+// 胡一鳴批命：看哪個字受傷或得利、哪個五行變弱或集氣，就是應事；合要論出現象，並接續先前狀況、符合年紀性別
+// 不套固定句子：每條應事由「誰（受作用的字）× 被誰（外氣的字）× 怎麼作用（剋生合洩比）× 年紀階段 × 性別六親 × 喜忌 × 先前狀況」組成
+const B = require("../bazi-engine.js");
+const GAN = "甲乙丙丁戊己庚辛壬癸", ZHI = "子丑寅卯辰巳午未申酉戌亥";
+const GWX = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4];
+const BENQI = "癸己甲乙戊丙丁己庚辛戊壬";
+const GI = { 比劫: 0, 食傷: 1, 財星: 2, 官殺: 3, 印星: 4 };
+const GN = ["比劫", "食傷", "財星", "官殺", "印星"];
+
+function shishen(dg, ch) {
+  let g = GAN.indexOf(ch); if (g < 0) g = GAN.indexOf(BENQI[ZHI.indexOf(ch)]);
+  const r = (GWX[g] - GWX[dg] + 5) % 5, same = (dg % 2) === (g % 2);
+  return [["比肩", "劫財"], ["食神", "傷官"], ["偏財", "正財"], ["七殺", "正官"], ["偏印", "正印"]][r][same ? 0 : 1];
+}
+// 年紀階段：0 求學 1 青年 2 成家立業 3 中年 4 長者
+const stageOf = a => a < 18 ? 0 : a < 30 ? 1 : a < 50 ? 2 : a < 65 ? 3 : 4;
+// 各十神在不同年紀代表的「事」
+const MATTER = {
+  比劫: ["同學、朋友", "同儕、朋友", "同事、合夥人、兄弟姐妹", "同輩、兄弟姐妹", "老朋友、兄弟姐妹"],
+  食傷: ["課業表現、才藝", "表現、作品、口才", "作品、點子、業務表現", "經驗、技術、帶人", "興趣、晚輩"],
+  財星: ["零用錢、打工", "收入、薪水", "收入、業績、投資", "資產、投資", "退休金、存款"],
+  官殺: ["老師、校規、考試", "主管、職位、規範", "職位、上司、責任", "職位、名聲、責任", "規矩、人情壓力、體力負擔"],
+  印星: ["讀書、考試資格", "學歷、證照、靠山", "文書合約、房產、靠山", "房產、保障、貴人", "房產、保險、休養"]
+};
+// 六親（老師講義表；女命食神取女兒）＋年紀過濾
+function kinOf(ss, sex, age, pos) {
+  const m = { 正官: "女兒", 七殺: "兒子", 正印: "母親", 比肩: "兄弟", 劫財: "姐妹", 正財: age >= 26 ? "妻子" : "女朋友", 偏財: age >= 18 ? "父親、異性緣" : "父親" };
+  const f = { 正官: age >= 26 ? "丈夫" : "男朋友", 七殺: "男友、異性緣", 正印: "母親", 比肩: "姐妹", 劫財: "兄弟", 食神: "女兒", 傷官: "兒子", 正財: "父親" };
+  let k = (sex === "f" ? f : m)[ss] || "";
+  if (/女兒|兒子/.test(k)) k = age < 25 ? "" : age < 46 ? k.replace(/(女兒|兒子)/, "孩子（$1）") : k.replace(/(女兒|兒子)/, "成年的$1");
+  if (/父親|母親/.test(k) && age >= 50) k = k.replace(/(父親|母親)/, "年長的$1");
+  if (sex !== "f" && /異性緣/.test(k) && age < 18) k = k.replace("、異性緣", "");
+  if (pos === "日支" && !/妻子|丈夫|朋友/.test(k) && age >= 25) k = k ? k + "／另一半" : "另一半";
+  return k;
+}
+const SOC = (ss, st) => ({ 正官: st === 0 ? "老師" : "上司、師長", 七殺: st === 0 ? "嚴格的老師、競爭的同學" : "小人、競爭對手、嚴厲的上司", 正印: "貴人、提攜你的長輩", 偏印: "長輩、非正式的靠山", 比肩: "朋友、同輩", 劫財: "朋友、同輩", 食神: st === 0 ? "學弟妹" : "晚輩、下屬、學生", 傷官: st === 0 ? "學弟妹" : "晚輩、下屬" })[ss] || "";
+const PALACE = { 年干: "長輩", 年支: "長輩、祖上", 月干: "兄弟同輩、工作", 月支: "兄弟同輩、工作環境", 日支: "配偶、自己身邊", 時干: "子女、部屬", 時支: "子女、部屬、晚輩" };
+
+// 十神互動的事（胡一鳴講義 p.39–53）：{A}＝來作用的字代表的事，{T}＝被作用的字代表的事
+const KE = {
+  "比劫>財星": "{T}被分走：同輩、朋友或合夥人讓你破財、借錢或分帳",
+  "財星>印星": "財破印：為了{A}動到{T}，文書合約、房子或靠山出狀況，容易搬動、被扣錢、犯小人",
+  "印星>食傷": "印剋食傷：{T}被規矩或長輩擋下，想法不被採納，心裡悶",
+  "食傷>官殺": "食傷剋官：對{T}看不慣、想頂撞或想換環境，和上面起摩擦",
+  "官殺>比劫": "官殺剋比劫：{T}受壓，被考核、被比較，同輩之間有競爭"
+};
+const SHENG = {
+  "比劫>食傷": "比劫生食傷：{A}帶動{T}，有人一起做，表現機會變多",
+  "食傷>財星": "食傷生財：想到就做，{T}有進帳、接案或成交",
+  "財星>官殺": "財生官：為了{T}投入金錢心力，主動交際、辦證、爭取位置",
+  "官殺>印星": "官印相生：{A}帶來{T}，升職、資格、文書或房產有著落",
+  "印星>比劫": "印生比劫：靠山出手，{T}得到支援"
+};
+const XIE = { // 被洩：被作用的字（T）去生外來的字（A）
+  "比劫>食傷": "{T}為了{A}出力：身邊的人幫你推表現，或你為了表現耗掉體力",
+  "食傷>財星": "{T}化成{A}：才華、手藝拿去換錢，忙著做、心力消耗大",
+  "財星>官殺": "{T}拿去換{A}：花錢打點、為職位或關係付出",
+  "官殺>印星": "{T}轉成{A}：用職位、責任去換資格、文書或靠山",
+  "印星>比劫": "{T}的資源流向{A}：長輩、房產或靠山的資源分給兄弟同輩，或為他們擔保出力"
+};
+const HE = { // 合＝有情的剋：論出現象
+  "比劫>財星": "錢財以人情方式流出：借錢、合資、請客、幫朋友",
+  "財星>印星": "為了錢拿文書、房子或原則做交換：貸款、抵押、簽約、讓步",
+  "印星>食傷": "想法被溫和地壓下來，配合長輩或規矩的安排，暫時不出頭",
+  "食傷>官殺": "用表現或口才拉攏上面，以成績換位子；對規範表面配合",
+  "官殺>比劫": "同輩被職位或規矩綁在一起：被分派共事，競爭轉成合作"
+};
+const KE_S = { "比劫>財星": "比劫奪財", "財星>印星": "財破印", "印星>食傷": "印剋食傷", "食傷>官殺": "食傷剋官", "官殺>比劫": "官剋比劫" };
+
+const LAB = l => (l || "").replace(/\d+\/10/, "").replace(/^月干$/, "流月干").replace(/^月支$/, "流月支").replace("年干氣", "流年干").replace("年支氣", "流年支");
+// 依年紀階段換說法：0 求學、4 長者；其餘用成年版本
+const V = { KE: {
+  "比劫>財星": { 0: "{T}被同學朋友分走：花錢請客、東西被借走" },
+  "財星>印星": { 0: "財破印：被玩樂或物質分心，讀書計畫被打亂", 4: "財破印：為了錢動到房產或保障，文件、保險、房子要顧好，防小人" },
+  "印星>食傷": { 0: "印剋食傷：被功課、規矩壓著，想玩想表現都受限，心裡悶" },
+  "食傷>官殺": { 0: "食傷剋官：對老師、校規看不慣，容易頂嘴、被記", 4: "食傷剋官：對規矩看不慣，跟晚輩或管理單位意見不合" },
+  "官殺>比劫": { 0: "官殺剋比劫：考試、比較的壓力大，和同學競爭", 4: "官殺剋比劫：老朋友、兄弟姐妹那邊受壓" } },
+ SHENG: {
+  "食傷>財星": { 0: "食傷生財：興趣做出成果，得到獎勵或零用錢", 4: "食傷生財：經驗、手藝還能換到收入" },
+  "財星>官殺": { 0: "財生官：為了比賽、考試投入金錢心力", 4: "財生官：為了人情、規矩花錢" },
+  "官殺>印星": { 0: "官印相生：老師肯定，考試、資格、獎狀有著落", 4: "官印相生：手續、文件、房產或保險有著落，晚輩或單位給照顧" } },
+ XIE: {
+  "食傷>財星": { 0: "{T}化成{A}：心思花在玩樂、物質上", 4: "{T}化成{A}：經驗拿去換收入，忙著做、體力消耗大" },
+  "財星>官殺": { 0: "{T}拿去換{A}：花錢在補習、比賽上", 4: "{T}拿去換{A}：為人情、規矩花錢" },
+  "官殺>印星": { 0: "{T}轉成{A}：用表現換獎狀、資格", 4: "{T}轉成{A}：把責任交出去，換來安穩" } },
+ HE: {
+  "比劫>財星": { 0: "零用錢花在朋友身上：請客、合買東西" },
+  "財星>印星": { 0: "被物質或玩樂牽住，讀書心不定", 4: "為了錢拿房子、保單或原則做交換：抵押、簽約、讓步" },
+  "印星>食傷": { 0: "被長輩或功課溫和地管住，暫時收心" },
+  "食傷>官殺": { 0: "用表現討好老師，對校規表面配合", 4: "用經驗拉攏人，對規矩表面配合" },
+  "官殺>比劫": { 0: "同學被分派在一起，競爭轉合作" } } };
+const pick = (name, tbl, key, st) => (V[name][key] && V[name][key][st]) || tbl[key];
+const fill = (s, A, T) => s.replace(/\{A\}/g, A).replace(/\{T\}/g, T);
+const one = s => s.split("、")[0];
+
+// 本命原局已受傷的字（相鄰同層、剋得動）：胡一鳴「原局的傷要大運流年流月引動才應驗」
+function natalInjury(nat) {
+  const out = {};
+  [nat.stems, nat.bra].forEach(L => L.forEach((b, i) => {
+    if (b.skip) return;
+    [L[i - 1], L[i + 1]].forEach(a => { if (a && (a.e + 2) % 5 === b.e && !(!a.yang && b.yang)) { out[b.pos] = a.ch; out["@" + b.pos] = a.pos; } });
+  }));
+  return out;
+}
+
+// 一條應事
+function eventOf(h, ctx) {
+  const { dg, W, sex, age, prev, inj, mlab } = ctx, st = stageOf(age);
+  const tg = B.groupOf(dg, h.e), ss0 = shishen(dg, h.ch), ss = GI[tg] === GI[B.groupOf(dg, B.item(h.ch, "").e)] ? ss0 : tg;
+  const ag = h.by ? B.groupOf(dg, B.item(h.by, "").e) : null;
+  const T = one(MATTER[tg][st]), A = ag ? one(MATTER[ag][st]) : "";
+  const xi = W[h.e] > 0;
+  let mult = 1, core = "", tail = "", cont = "", kind = h.ev;
+  const pv = prev[h.pos] && ctx.mi - prev[h.pos].i <= 2 && ctx.mi > prev[h.pos].i ? prev[h.pos] : null;
+  const selfInj = inj[h.pos] && (h.ev === "受剋" || h.ev === "合走" || h.by === inj[h.pos]);
+  if (h.ev === "受剋" || h.ev === "拆合") {
+    core = KE[ag + ">" + tg] ? fill(pick("KE", KE, ag + ">" + tg, st), A, T) : `${T}受到${A}的壓力`;
+    if (h.ev === "拆合") core = `原本綁在一起的${T}被${A}拆開：合作中斷、關係或安排有變動；${core}`;
+    if (pv && pv.dir < 0 && pv.ev !== "合走") cont = `從${pv.m}就開始不順，連續受傷，事情累積到要正面處理`;
+    else if (pv && pv.ev === "合走") cont = `${pv.m}被牽住的${T}，這次直接受剋，牽絆轉成衝突`;
+    else if (pv && pv.dir > 0) cont = `${pv.m}才順起來的${T}，這段被打回來`;
+  } else if (h.ev === "得生") {
+    core = SHENG[ag + ">" + tg] ? fill(pick("SHENG", SHENG, ag + ">" + tg, st), A, T) : `${T}得到${A}的助力`;
+    if (pv && pv.dir < 0) cont = `${pv.m}受傷的${T}，這段得到修補`;
+    else if (pv && pv.dir > 0) cont = `延續${pv.m}的好勢頭，${T}持續加溫`;
+  } else if (h.ev === "比助") {
+    core = `${T}的氣聚起來：同類的人事加入，聲勢變大`;
+  } else if (h.ev === "被洩") {
+    core = XIE[tg + ">" + ag] ? fill(pick("XIE", XIE, tg + ">" + ag, st), A, T) : `${T}的力氣花在${A}上：付出多、消耗大`;
+  } else if (h.ev === "合走") {
+    // 合＝有情的剋或生；論出現象，並接續先前狀況
+    const ae = B.item(h.by, "").e;
+    const key = (ae + 2) % 5 === h.e ? ag + ">" + tg : (h.e + 2) % 5 === ae ? tg + ">" + ag : "";
+    const kin0 = kinOf(ss0, sex, age, h.pos);
+    core = `${ss0}被${shishen(dg, h.by)}合住：` + (pick("HE", HE, key, st) || "對方主動示好，有人情往來，這方面暫時動不了");
+    if (/妻子|丈夫|配偶|男朋友|女朋友|男友/.test(kin0) && age >= 20 && age < 50) core += "；落在感情上，是定下來、承諾，或另一半被外面的事拉走";
+    else if (/孩子|兒子|女兒/.test(kin0)) core += `；落在${kin0.replace(/、.*/, "")}身上，他的事要你出面、占去心力`;
+    else if (/父親|母親/.test(kin0)) core += `；落在${kin0.replace(/、.*/, "")}身上，要多花時間陪、處理他的事`;
+    if (pv && pv.dir < 0 && pv.ev !== "合走") cont = `接續${pv.m}那段${T}的不順，這段以談和、交換條件或暫時擱置收場`;
+    else if (pv && pv.dir > 0) cont = `${pv.m}熱起來的${T}，這段被綁定下來，可能是簽約、承諾或定案`;
+    else if (pv && pv.ev === "合走") cont = `${T}從${pv.m}起就被牽住，到現在還沒鬆開`;
+    else cont = `這是新出現的牽絆，${A}的人事找上門`;
+  } else if (h.ev === "放出") {
+    core = `原本卡住的${T}鬆開，可以動了`;
+    if (pv && pv.ev === "合走") cont = `${pv.m}起被牽住的事，到這裡解套`;
+  } else if (h.ev === "一拍即合") {
+    core = `${T}因外力牽線，和原本隔開的人事湊在一起：新的合作、介紹或牽線`;
+  }
+  const dir = h.dir;
+  if (selfInj) { mult = 1.5; cont = (cont ? cont + "；" : "") + `本命原本就有這個傷（${h.pos}${h.ch}被${inj[h.pos]}剋），這次被引動，論重`; }
+  const good = dir * (xi ? 1 : -1) > 0;
+  if (dir < 0) tail = xi ? "這是你用得到的，受損要設法補救" : "這一塊本來就是你的負擔，減少反而輕鬆";
+  else tail = xi ? "這是你用得到的，順勢推進" : "但這一塊對你是負擔，量力承接";
+  if (h.guard) tail += `；好在${h.guard}，不至於嚴重`;
+  const x = dir * h.s * W[h.e] * mult * (h.guard ? 1 : 1);
+  const kin = kinOf(ss0, sex, age, h.pos), soc = SOC(ss0, st);
+  const verb = { 受剋: "被", 得生: "得", 比助: "得", 被洩: "生", 合走: "被", 拆合: "被" }[h.ev] || "";
+  const src = h.by ? `${h.pos}${h.ch}${ss0}${verb}${(h.byLab || "").replace(/\d+\/10/, "").replace(/^月干$/, "流月干").replace(/^月支$/, "流月支").replace("年干氣", "流年干").replace("年支氣", "流年支")}${h.by}${shishen(dg, h.by)}${{ 受剋: "剋", 得生: "生", 比助: "助", 被洩: "", 合走: "合走", 拆合: "剋而拆合" }[h.ev] || ""}` : `${h.pos}${h.ch}${ss0}${h.ev}`;
+  return { pos: h.pos, ch: h.ch, tg, ag, ss: ss0, ev: kind, dir, x, good, kin, soc, core, cont, tail, src, selfInj, m: mlab };
+}
+
+// 五行層級：某五行集氣或變弱，但沒有任何一個字的作用說到它 → 也是應事
+function elemEvents(dg, W, d, covered, age) {
+  const st = stageOf(age), out = [];
+  [0, 1, 2, 3, 4].forEach(e => {
+    const g = B.groupOf(dg, e);
+    if (Math.abs(d[e]) < 1 || covered.has(g)) return;
+    const up = d[e] > 0, xi = W[e] > 0, T = one(MATTER[g][st]);
+    out.push({ tg: g, dir: up ? 1 : -1, x: d[e] * W[e], good: d[e] * W[e] > 0, kin: "", soc: "", ev: up ? "集氣" : "變弱",
+      core: up ? `${T}的氣聚起來，這方面的事變多、變熱` : `${T}的氣變弱，這方面使不上力`,
+      cont: "", tail: up ? (xi ? "這是你用得到的，順勢推進" : "但這一塊對你是負擔，量力承接") : (xi ? "這是你用得到的，要設法補" : "這一塊本來就是你的負擔，減少反而輕鬆"),
+      src: `${["木", "火", "土", "金", "水"][e]}（${g}）${up ? "+" : ""}${Math.round(d[e] * 2) / 2}` });
+  });
+  return out;
+}
+
+const AREA = [
+  ["財富", ev => ev.tg === "財星" || (ev.tg === "食傷" && ev.ag === "比劫") || (ev.ag === "財星" && ev.ev === "被洩")],
+  ["事業", ev => ev.tg === "食傷" || ev.tg === "官殺" || (ev.tg === "財星" && ev.ag === "食傷")],
+  ["職場", ev => ev.tg === "官殺" || ev.tg === "印星"],
+  ["人際", ev => !!ev.soc || ev.tg === "比劫"],
+  ["關係家庭", ev => !!ev.kin],
+  ["健康", ev => ev.tg === "比劫" || ev.tg === "印星" || (ev.tg === "食傷" && ev.dir < 0)]
+];
+const catSym = v => v >= 1.5 ? "◎" : v >= 0.5 ? "○" : v > -0.5 ? "―" : v > -1.5 ? "☆" : "★";
+const catWord = v => v >= 1.5 ? "好" : v >= 0.5 ? "偏吉" : v > -0.5 ? "平" : v > -1.5 ? "偏糟" : "糟";
+function sentence(ev, area) {
+  let s = ev.core;
+  const who = area === "關係家庭" ? ev.kin : area === "人際" ? ev.soc : "";
+  if (who && ev.ev !== "合走" && ev.ev !== "拆合") {
+    const lab = ev.core.split("：")[0];
+    const state = ev.ev === "解套" ? "原本被壓著，這段鬆綁" : ev.dir > 0 ? "得到助力、事情變多" : "那邊受壓、事情不順";
+    const eff = ev.dir > 0 ? (ev.good ? "對方是你的助力" : "對方的要求或干涉會變多") : (ev.good ? "對方對你的壓力減輕" : "對方需要你多關心、多幫忙");
+    return `${who}${state}（${lab}），${eff}` + (ev.cont ? "。" + ev.cont : "") + (ev.guard ? "" : "");
+  }
+  if (who && !s.includes(who.replace(/[、／；].*/, ""))) s = `${who}這邊：${s}`;
+  else if (area === "健康") {
+    const why = "（" + ev.core.split("：")[0] + "）";
+    if (ev.tg === "食傷") s = ev.good ? `少些瞎忙，身心比較安定${why}` : `心情容易悶${why}，安排放空、多走動`;
+    else if (ev.dir > 0) s = ev.good ? `精神體力有支撐${why}` : ev.tg === "印星" ? `想太多、懶得動${why}，記得活動筋骨` : `精力旺、容易硬撐過頭${why}`;
+    else s = ev.good ? `身心負擔變輕${why}` : `體力、作息容易透支${why}，少熬夜、別逞強`;
+    return s;
+  }
+  return s + (ev.cont ? "。" + ev.cont : "") + "。" + ev.tail;
+}
+function areas(evs) {
+  return AREA.map(([name, f]) => {
+    const L = evs.filter(f);
+    if (!L.length) return { name, sym: "―", word: "平", v: 0, t: "這半月沒有字引動這一塊", src: "" };
+    const v = Math.round(L.reduce((a, e) => a + e.x, 0) * 10) / 10;
+    const pick = L.slice().sort((a, b) => (b.x * Math.sign(v || 1)) - (a.x * Math.sign(v || 1)) || Math.abs(b.x) - Math.abs(a.x)).slice(0, 2);
+    return { name, sym: catSym(v), word: catWord(v), v, t: pick.map(e => sentence(e, name)).join("\n"), src: pick.map(e => e.src).join("；") };
+  });
+}
+
+// 主流程：一個半月
+function read(ctx, o, d) {
+  // 同一個字多條作用：留影響最大的一條，另一條方向相反時也留
+  const by = {};
+  (o.hits || []).forEach(h => { (by[h.pos] = by[h.pos] || []).push(h); });
+  let evs = [];
+  Object.values(by).forEach(hs => {
+    hs.sort((a, b) => Math.abs(b.s) - Math.abs(a.s) || (a.ev === "合走" ? -1 : 1));
+    const top = hs[0]; evs.push(eventOf(top, ctx));
+    const opp = hs.find(h => h.dir !== top.dir && h.ev !== top.ev); if (opp) evs.push(eventOf(opp, ctx));
+  });
+  // 外氣之間的作用（胡：運年月先自己打一架）
+  (o.notes || []).forEach(nt => {
+    if (nt.t !== "外剋" && nt.t !== "外合") return;
+    const ag = B.groupOf(ctx.dg, B.item(nt.a, "").e), tg = B.groupOf(ctx.dg, B.item(nt.b, "").e), st = stageOf(ctx.age);
+    evs.push({ tg, ag, dir: 0, x: 0, kin: "", soc: "", ev: nt.t, external: true,
+      core: nt.t === "外剋" ? `${LAB(nt.lb)}帶來的${one(MATTER[tg][st])}，被${LAB(nt.la)}擋下，沒進到你身上` : `${one(MATTER[ag][st])}和${one(MATTER[tg][st])}兩股外來的事互相牽住，暫時不影響你`, cont: "", tail: "", src: `${nt.a}${nt.t}${nt.b}` });
+  });
+  // 同一件事落在兩個字上（例如兩個印同時得生）：合併成一條，人物並列
+  const mg = {};
+  evs.forEach(e => {
+    if (e.external) return; const k = [e.tg, e.ev, e.ag || "", e.dir].join("|");
+    if (!mg[k]) { mg[k] = Object.assign({}, e); return; }
+    const m = mg[k]; m.x += e.x; m.src += "；" + e.src;
+    if (e.kin && !m.kin.includes(e.kin)) m.kin = m.kin ? m.kin + "、" + e.kin : e.kin;
+    if (e.soc && !m.soc.includes(e.soc)) m.soc = m.soc ? m.soc + "；" + e.soc : e.soc;
+    if (e.selfInj) { m.selfInj = true; m.cont = e.cont; } else if (!m.cont && e.cont) m.cont = e.cont;
+  });
+  evs = Object.values(mg).concat(evs.filter(e => e.external));
+  // 原局的傷解套：壓著某字的字被外氣合走、剋走 → 被壓的字鬆綁，事情顯露（胡：用神不受剋時作用才顯露）
+  Object.keys(ctx.inj).filter(k => k[0] !== "@").forEach(pos => {
+    const apos = ctx.inj["@" + pos], hit = (o.hits || []).find(h => h.pos === apos && (h.ev === "合走" || h.ev === "拆合" || (h.ev === "受剋" && h.s >= 1)));
+    if (!hit) return;
+    const it = ctx.nat.items.find(x => x.pos === pos); if (!it) return;
+    const st = stageOf(ctx.age), tg = B.groupOf(ctx.dg, it.e), ss0 = shishen(ctx.dg, it.ch), xi = ctx.W[it.e] > 0, T = one(MATTER[tg][st]);
+    evs.push({ pos, tg, ag: null, dir: 1, x: 1 * ctx.W[it.e], good: xi, ev: "解套", kin: kinOf(ss0, ctx.sex, ctx.age, pos), soc: SOC(ss0, st),
+      core: `原本壓著${T}的${ctx.inj[pos]}${hit.ev === "受剋" ? "被剋住" : "被合走"}：${T}鬆綁，先前卡住的事浮上檯面`, cont: "",
+      tail: xi ? "這是你用得到的，趁這段推進" : "但這一塊對你是負擔，鬆綁後要防它擴大", src: `${apos}${ctx.inj[pos]}${hit.ev}→${pos}${it.ch}${ss0}解套` });
+  });
+  const covered = new Set(evs.filter(e => !e.external).map(e => e.tg));
+  evs = evs.concat(elemEvents(ctx.dg, ctx.W, d, covered, ctx.age));
+  const main = evs.filter(e => !e.external).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));
+  return { evs, main, cats: areas(evs.filter(e => !e.external)), ext: evs.filter(e => e.external) };
+}
+// 記錄這半月每個字的狀況，給下一個月接續
+function remember(prev, evs, mlab, mi) { evs.forEach(e => { if (e.pos && !e.external && (!prev[e.pos] || prev[e.pos].i !== mi || Math.abs(e.x) > Math.abs(prev[e.pos].x))) prev[e.pos] = { dir: e.dir, ev: e.ev, m: mlab, i: mi, x: e.x }; }); }
+
+module.exports = { read, remember, natalInjury, stageOf, kinOf, MATTER, shishen };
