@@ -114,6 +114,8 @@
   }
 
   // 剋的力量：陰剋陽打五折（鄭文堡 SOP 陰剋陽無力、胡一鳴陰剋陽力小、黃冠寰異陰陽剋不盡；老師裁定 ×0.5）
+  // 規則開關（圓桌比對各家用；預設＝老師裁定版）
+  const OPT = { wall: true, chugan: true, tiaohou: true };
   const canKill = (a, b) => !(!a.yang && b.yang);
   // 依本命某一層重建（被外氣合走、剋走的字暫時退出；逢運還原者回到原五行）
   function rebuild(nat, isGan, removed, broken) {
@@ -149,7 +151,7 @@
     // 出干（鄭文堡、胡一鳴；老師裁定）：外氣與本命同字，本命那個字就站上城牆，跟外氣當一個字看。
     // 外氣被剋 → 本命同字跟著受傷；外氣被合 → 本命同字跟著被綁。日主只算流年、流月出干（鄭：大運出干不等於日主出干）。
     const natL = isGan ? nat.stems : nat.bra;
-    ds.forEach(d => {
+    if (OPT.chugan) ds.forEach(d => {
       const by = d.hitBy || (d.bound && d.heMate) || null, how = d.hitBy ? "剋" : by ? "合" : null;
       natL.filter(n => n.ch === d.ch).forEach(n => {
         if (n.skip) {
@@ -179,7 +181,7 @@
     // 城牆（老師裁定，依胡一鳴外圍先發生）：流年的氣在、且沒被大運或本命合住 → 流月進不了本命，只能先跟流年的氣作用
     free().filter(x => !isM(x)).forEach(heNat);
     const walls = free().filter(isY);
-    if (walls.length) free().filter(isM).forEach(m => {
+    if (OPT.wall && walls.length) free().filter(isM).forEach(m => {
       m.blocked = true;
       const w = walls.find(w => gen(m.e) === w.e || m.e === w.e || gen(w.e) === m.e || ctl(m.e) === w.e) || walls[0];
       let rel = "擋";
@@ -298,7 +300,7 @@
     const w = [0, 1, 2, 3, 4].map(e => W[groupOf(nat.dayGan, e)]);
     // 調候（司螢、胡一鳴；老師裁定 12/14）：亥子丑寅月生要火暖局、怕金水；巳午未月生要水潤局、怕火與燥土。春秋不論。
     // 夏天調候以地支的水為主（司螢：天干水只是外表），天干層減半。
-    const th = tiaohou(nat);
+    const th = OPT.tiaohou ? tiaohou(nat) : "";
     if (th) { const k = th === "夏" && layer === "G" ? 0.5 : 1; (th === "冬" ? TH_WIN : TH_SUM).forEach((v, e) => { w[e] += v * k; }); }
     return { strong, w, th };
   }
@@ -335,6 +337,6 @@
   }
   const year2027 = pillars => yearCard(pillars, 2027);
 
-  const API = { yearGZ, monthsOf, keyMonths, yearCard, tiaohou, yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
+  const API = { OPT, yearGZ, monthsOf, keyMonths, yearCard, tiaohou, yunW, GAN, ZHI, WX, natal, outer, judge, weights, xiji, qiOf, QI_GAN, QI_ZHI, flow, item, applyHe, year2027, groupOf, MONTHS2027, QI2027, KEY_MONTHS };
   if (typeof module !== "undefined") module.exports = API; else root.XFBazi = API;
 })(typeof window !== "undefined" ? window : globalThis);

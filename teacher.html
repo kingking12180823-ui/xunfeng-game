@@ -61,12 +61,13 @@ main{padding:12px 12px 40px}
 .cc.good .cn span{color:var(--ok)}.cc.bad .cn span{color:#f08a80}.cc .ct{font-size:14px;margin-top:3px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all}.cc .du{font-size:12px;font-weight:400}.cc .du i{font-style:normal;margin-left:6px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}.tb{background:var(--panel2);color:var(--mute);border:1px solid var(--line);font-weight:700;line-height:1.3;padding:8px}.tb small{font-weight:400;font-size:12px}.tb.on{background:var(--gold);color:#2a1a08}
 .pane{padding:2px 2px 6px}.mb .tell{border:0;border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;background:none}
+.rt{margin-top:10px;background:var(--panel2);color:var(--gold);border:1px solid var(--gold)}.rto{margin-top:8px}.seat{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}.seat b{color:var(--gold2)}.ai{white-space:pre-wrap;font-size:14px;line-height:1.6}.fpg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.fpg input,.fpg select{max-width:100%}.mk-準{color:var(--ok)}.mk-不準{color:#f08a80}.mk-部分{color:var(--gold2)}textarea{width:100%;min-height:70px;background:var(--panel2);color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
 @media print{.pane[hidden]{display:block!important}.tabs{display:none}}
 @media print{body{background:#fff;color:#000}.card,.m,.m>.hd{background:#fff}th{background:#eee;color:#000}form,.noprint{display:none}}
 </style>
 </head>
 <body><main>
-<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.9（12/15：出干・城牆・干支氣 7.5／2.5・胡一鳴批命・十神點名・合論綁住）</div>
+<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v2.0（12/15：複盤驗證・圓桌（四家＋四 AI）・出干・城牆・干支氣 7.5／2.5）</div>
 <div class="card noprint">
   <form id="f">
     <label>推算年 <input type="number" id="yr" value="2027" min="1900" max="2100" style="width:5.5em"></label>
@@ -79,6 +80,7 @@ main{padding:12px 12px 40px}
     <button>推算</button>
     <button type="button" id="pr" style="background:var(--panel2);color:var(--gold)">列印</button>
     <button type="button" id="lg" style="background:var(--panel2);color:var(--gold)">最近問事</button>
+    <button type="button" id="fpall" style="background:var(--panel2);color:var(--gold)">複盤總覽</button>
   </form>
   <p class="mute" id="st">時間請輸入出生的鐘錶時（台灣時間）。要用真太陽時，選右邊的方式和出生地，系統自動換算（日光節約時間仍會先扣除）。</p>
   <p class="err" id="err"></p>
@@ -155,14 +157,75 @@ function render(r){
   <div class="mb"><div class="mute" style="margin-bottom:8px">大運 ${m.yun}</div>
   <div class="st">本月六大面向</div>${CG(MC(m))}
   <div class="tabs"><button type="button" class="tb on" data-p="S">上半月・干氣為主<br><small>事情在明處</small></button><button type="button" class="tb" data-p="Z">下半月・支氣為主<br><small>暗中、出其不意</small></button></div>
-  <div class="pane" data-p="S"><span class="sc ${cl(m.S.s)}">${m.S.sym}（${m.S.s}）</span>${H(m.S)}</div>
-  <div class="pane" data-p="Z" hidden><span class="sc ${cl(m.Z.s)}">${m.Z.sym}（${m.Z.s}）</span>${H(m.Z)}</div>
+  <div class="pane" data-p="S"><span class="sc ${cl(m.S.s)}">${m.S.sym}（${m.S.s}）</span>${H(m.S)}<button type="button" class="rt noprint" data-mi="${i}" data-h="S">圓桌討論（上半月）</button><div class="rto"></div></div>
+  <div class="pane" data-p="Z" hidden><span class="sc ${cl(m.Z.s)}">${m.Z.sym}（${m.Z.s}）</span>${H(m.Z)}<button type="button" class="rt noprint" data-mi="${i}" data-h="Z">圓桌討論（下半月）</button><div class="rto"></div></div>
   ${m.zr.length?`<div class="note zr"><b>沖合提醒</b><br>${m.zr.map(esc).join("<br>")}</div>`:""}
   <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell)}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div></details>`).join("")+`</div>`;
  h+=`<p class="mute">分數為生抑洩扶換算（-2～+2），僅供老師複核手批參考。</p>`;
+ h+=`<div class="card noprint" id="fpc"></div>`;
  $("out").innerHTML=h;
+ fpInit(r);
  document.querySelectorAll(".tb").forEach(b=>b.onclick=()=>{const mb=b.closest(".mb");mb.querySelectorAll(".tb").forEach(x=>x.classList.toggle("on",x===b));mb.querySelectorAll(".pane").forEach(p=>p.hidden=p.dataset.p!==b.dataset.p)});
  document.querySelectorAll(".cp").forEach(b=>b.onclick=async()=>{const t=b.parentElement.querySelector("p").innerText;try{await navigator.clipboard.writeText(t);b.textContent="已複製"}catch(e){b.textContent="請長按文字複製"}})}
+
+// ===== 複盤＋圓桌 =====
+let CUR=null,LASTR=null;
+const AREAS=["財富","事業","職場","人際","關係家庭","健康"];
+function formData(){const p={b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:(document.querySelector("input[name=s]:checked")||{}).value};if($("tz").value){const lon=$("pl").value===""?$("lon").value:$("pl").value;Object.assign(p,{lon,eot:$("tz").value==="2"?"1":"",pl:$("pl").selectedOptions[0].textContent})}return p}
+const FP=(op,body)=>fetch("/api/fupan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({op,t:TOK},body||{}))}).then(r=>r.json()).catch(()=>({ok:false,reason:"net"}));
+function fillForm(c){$("bd").value=c.b;$("hh").value=c.h==null?"":c.h;$("mi").value=c.mi||0;const rb=document.querySelector(`input[name=s][value=${c.s}]`);if(rb)rb.checked=true;
+ if(c.lon){$("tz").value=c.eot?"2":"1";const o=[...$("pl").options].find(o=>o.value===String(c.lon));if(o)$("pl").value=o.value;else{$("pl").value="";$("lon").value=c.lon}}else $("tz").value="";tzUI()}
+const same=(c,p)=>c&&c.b===p.b&&String(c.h)===String(p.h)&&String(c.mi||0)===String(p.mi||0)&&c.s===p.s;
+const who=()=>CUR?{id:CUR.id}:formData();
+async function fpInit(r){
+ LASTR=r;if(CUR&&!same(CUR,formData()))CUR=null;
+ const box=$("fpc");
+ const mopt=r.months.map((m,i)=>`<option value="${i}">${m.gz}月（${m.from}～${m.to}）</option>`).join("");
+ box.innerHTML=`<h2>複盤（驗證）</h2>${CUR?`<p>這張盤已存為「<b>${esc(CUR.name)}</b>」。</p>`:`<div class="fpg"><input id="fpn" placeholder="代號（不要寫全名）" maxlength="20"><button type="button" id="fps">存成複盤盤</button></div><p class="mute">存了之後才能記錄實際發生的事；資料只存在伺服器，只有站長看得到。</p>`}
+ ${CUR?`<div class="st">記錄實際發生的事（${r.Y} 年）</div><div class="fpg"><select id="fem">${mopt}</select><select id="feh"><option value="S">上半月</option><option value="Z">下半月</option></select><select id="fea">${AREAS.map(a=>`<option>${a}</option>`).join("")}</select><select id="feg"><option>吉</option><option>凶</option></select></div><textarea id="fet" maxlength="200" placeholder="發生了什麼事（一兩句）"></textarea><div class="fpg"><button type="button" id="fea2">記下</button></div><div id="fpv" class="mute">讀取中…</div>`:""}`;
+ if(!CUR){$("fps").onclick=async()=>{const j=await FP("save",Object.assign({name:$("fpn").value.trim()},formData()));if(!j.ok){alert("存檔失敗："+(j.reason||""));return}CUR=Object.assign({id:j.id,name:$("fpn").value.trim()||"未命名"},formData());fpInit(r)};return}
+ $("fea2").onclick=async()=>{const j=await FP("addev",{id:CUR.id,Y:r.Y,mi:$("fem").value,half:$("feh").value,area:$("fea").value,gx:$("feg").value,note:$("fet").value});if(!j.ok){alert("記錄失敗");return}$("fet").value="";fpVerify()};
+ fpVerify();
+}
+async function fpVerify(){
+ const j=await FP("verify",{id:CUR.id});const el=$("fpv");if(!el)return;
+ if(!j.ok){el.textContent="讀取失敗";return}
+ if(!j.rows.length){el.textContent="這張盤還沒有記錄。";return}
+ el.className="";
+ el.innerHTML=`<p>這張盤共 ${j.n} 筆，系統判準 ${j.hit} 筆（${j.rate}%）。準不準是用<b>現行規則</b>重算的，規則改了會自動更新。</p><div class="tw"><table><tr><th>時段</th><th>面向</th><th>實際</th><th>系統</th><th>結果</th><th></th></tr>${j.rows.sort((a,b)=>a.Y-b.Y||a.mi-b.mi||(a.half>b.half?1:-1)).map(x=>`<tr><td>${x.Y} ${x.gz}月${x.half==="S"?"上":"下"}</td><td>${x.area}</td><td>${x.gx}：${esc(x.note)}</td><td>${x.sym}<br><span class="mute">${esc(x.why)}</span></td><td class="mk-${x.mark}">${x.mark}</td><td><button type="button" class="fdel" data-k="${esc(x.key)}">刪</button></td></tr>`).join("")}</table></div>`;
+ el.querySelectorAll(".fdel").forEach(b=>b.onclick=async()=>{if(!confirm("刪除這筆記錄？"))return;await FP("delev",{id:CUR.id,key:b.dataset.k});fpVerify()});
+}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest(".rt");if(!b)return;
+ const out=b.nextElementSibling,mi=+b.dataset.mi,half=b.dataset.h;
+ out.innerHTML='<p class="mute">四家規則比對中…</p>';
+ const j=await FP("round",Object.assign(who(),{Y:LASTR.Y,mi,half}));
+ if(!j.ok){out.innerHTML='<p class="err">比對失敗：'+esc(j.reason||"")+'</p>';return}
+ const R=j.R;
+ out.innerHTML=`<div class="st">圓桌：四家規則比對</div>${R.seats.map(x=>`<div class="seat"><b>${x.name}</b>　<span class="${x.lean>0?"good":x.lean<0?"bad":""}">${x.verdict}（${x.ratio}）</span><div class="mute" style="font-size:12px">${esc(x.note)}</div><div style="font-size:13px">${x.cats.map(c=>c.name+c.sym).join("　")}</div></div>`).join("")}
+ <div class="note">${esc(R.summary)}<br>${R.keys.map(k=>`${esc(k.name)}拿掉→${k.ratio}${k.flip?"（翻轉）":""}`).join("<br>")}</div>
+ <button type="button" class="rtai">請 DeepSeek、GPT、Gemini、Claude 發言</button><div class="aio"></div>
+ <div class="st">老師裁定</div><textarea class="rtr" placeholder="例：這種情況應以○○為準，因為……"></textarea><button type="button" class="rts">存成裁定</button><span class="mute rtm"></span>`;
+ const at=`${LASTR.Y} ${R.gz}月${half==="S"?"上半":"下半"}`;
+ out.querySelector(".rtai").onclick=async ev=>{const o=out.querySelector(".aio");ev.target.disabled=true;o.innerHTML='<p class="mute">四個 AI 發言中，約需 20～60 秒…</p>';
+  const k=await FP("ai",Object.assign(who(),{Y:LASTR.Y,mi,half}));ev.target.disabled=false;
+  if(!k.ok){o.innerHTML='<p class="err">失敗：'+esc(k.reason||"")+'</p>';return}
+  o.innerHTML=k.ai.map(a=>`<div class="seat"><b>${a.k}</b> <span class="mute" style="font-size:12px">${esc(a.model)}</span><div class="ai ${a.ok?"":"err"}">${esc(a.text)}</div></div>`).join("")};
+ out.querySelector(".rts").onclick=async()=>{const t=out.querySelector(".rtr").value.trim();if(!t)return;const k=await FP("rule",{id:CUR?CUR.id:"",name:CUR?CUR.name:"",at,text:t});out.querySelector(".rtm").textContent=k.ok?"　已存，Claude 會照裁定清單修規則":"　存檔失敗"};
+});
+$("fpall").onclick=async()=>{$("err").textContent="";
+ const [L,V,RU,K]=await Promise.all([FP("list"),FP("verify"),FP("rules"),FP("keys")]);
+ if(!L.ok){$("err").textContent="讀取失敗："+(L.reason||"");return}
+ const per=V.ok?Object.entries(V.per).map(([a,x])=>`${a} ${x.hit}/${x.n}`).join("　"):"";
+ $("out").innerHTML=`<div class="card"><h2>複盤總覽</h2>
+ <p>共 ${L.list.length} 張盤、${V.ok?V.n:0} 筆記錄，現行規則判準 ${V.ok?V.hit:0} 筆（${V.ok?V.rate:0}%）。${per?"<br>各面向："+per:""}</p>
+ <div class="st">已存的盤</div>${L.list.map(c=>`<div class="fpg"><b>${esc(c.name)}</b><span class="mute">${c.s==="f"?"女":"男"}</span><button type="button" class="fpl" data-id="${c.id}">載入</button><button type="button" class="fpd" data-id="${c.id}" style="background:var(--panel2);color:var(--mute)">刪除</button></div>`).join("")||'<p class="mute">還沒有存盤</p>'}
+ ${V.ok&&V.rows.filter(x=>x.mark!=="準").length?`<div class="st">判不準的（優先拿去圓桌）</div><div class="tw"><table><tr><th>盤</th><th>時段</th><th>面向</th><th>實際</th><th>系統</th></tr>${V.rows.filter(x=>x.mark!=="準").map(x=>`<tr><td>${esc(x.name)}</td><td>${x.Y} ${x.gz}月${x.half==="S"?"上":"下"}</td><td>${x.area}</td><td>${x.gx}：${esc(x.note)}</td><td class="mk-${x.mark}">${x.sym} ${x.mark}</td></tr>`).join("")}</table></div>`:""}
+ <div class="st">AI 圓桌金鑰</div><p>${K.ok?K.ai.map(a=>`${a.k}（${esc(a.model)}）：${a.set?'<span class="good">已設定</span>':'<span class="bad">未設定</span>，Vercel 環境變數 '+a.env}`).join("<br>"):""}</p>
+ <div class="st">老師裁定清單</div>${RU.ok&&RU.list.length?RU.list.map(x=>`<div class="seat"><span class="mute">${new Date(x.t).toLocaleDateString()}｜${esc(x.name)} ${esc(x.at)}</span><br>${esc(x.text)}</div>`).join(""):'<p class="mute">還沒有裁定</p>'}</div>`;
+ document.querySelectorAll(".fpl").forEach(b=>b.onclick=()=>{const c=L.list.find(x=>x.id===b.dataset.id);fillForm(c);CUR=c;$("f").requestSubmit()});
+ document.querySelectorAll(".fpd").forEach(b=>b.onclick=async()=>{if(!confirm("刪除這張盤和它的所有記錄？"))return;await FP("del",{id:b.dataset.id});if(CUR&&CUR.id===b.dataset.id)CUR=null;$("fpall").click()});
+};
 window.addEventListener("beforeprint",()=>document.querySelectorAll("details").forEach(d=>d.open=true));
 </script>
 </body></html>

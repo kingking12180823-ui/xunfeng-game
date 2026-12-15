@@ -205,19 +205,28 @@ function solarize(inp) {
 }
 
 // 上半月以干氣為主（7.5）、支氣為輔（2.5）；下半月反之（老師裁定，比照大運比例）
-const MIX = +(process.env.MIX || 0.75);
-function mixHalf(A, Bx, hctx, base) {
-  const scale = (evs, k) => evs.map(e => Object.assign({}, e, { x: e.x * k }));
+let MIX = 0.75;
+function mixHalf(A, Bx, hctx, base, mix) {
+  const MIX = mix == null ? 0.75 : mix;
+  const scale = (evs, k) => k <= 0 ? [] : evs.map(e => Object.assign({}, e, { x: e.x * k }));
   const evs = scale(A.ev, MIX).concat(scale(Bx.ev, 1 - MIX));
   const v = Math.round((A.v * MIX + Bx.v * (1 - MIX)) * 10) / 10, s = score(v);
   const mainOf = L => L.filter(e => !e.external).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));
   const hu = { main: mainOf(evs), ext: evs.filter(e => e.external) };
   const pl = huPlain(hu, v, s, A.plain);
   return Object.assign({}, A, { v, s, sym: sym(s), plain: pl, ev: evs, cats: HU.areas(evs.filter(e => !e.external), hctx),
-    calc: A.calc + `　｜主層 ${A.v}×0.75 ＋ 輔層 ${Bx.v}×0.25 ＝ ${v}`, notes: [A.notes, Bx.notes].filter(Boolean).join("、"), chars: A.chars + "　／輔：" + Bx.chars });
+    calc: A.calc + `　｜主層 ${A.v}×${MIX} ＋ 輔層 ${Bx.v}×${Math.round((1 - MIX) * 100) / 100} ＝ ${v}`, notes: [A.notes, Bx.notes].filter(Boolean).join("、"), chars: A.chars + "　／輔：" + Bx.chars });
 }
 
-function compute(inp0) {
+// 規則組合（圓桌比對用）：預設＝老師裁定版
+const PROFILE0 = { wall: true, chugan: true, tiaohou: true, yun: "fade", mixS: 0.75, mixZ: 0.75 };
+function yunWOf(mode, yr) { return mode === "avg" ? { gan: 0.5, zhi: 0.5 } : mode === "half" ? (yr <= 5 ? { gan: 1, zhi: 0 } : { gan: 0, zhi: 1 }) : B.yunW(yr); }
+function compute(inp0, opt) {
+  const P0 = Object.assign({}, PROFILE0, opt || {}), keep = Object.assign({}, B.OPT);
+  Object.assign(B.OPT, { wall: P0.wall, chugan: P0.chugan, tiaohou: P0.tiaohou });
+  try { return compute0(inp0, P0); } finally { Object.assign(B.OPT, keep); }
+}
+function compute0(inp0, P0) {
   const SZ = solarize(inp0), inp = SZ.inp;
   const YEAR = inp.year || 2027, YGZ = B.yearGZ(YEAR), KM = B.keyMonths(YGZ);
   const PR = C.pillars(inp.y, inp.m, inp.d, inp.hour, inp.minute || 0), P = PR.pillars;
@@ -232,14 +241,14 @@ function compute(inp0) {
   const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
   const AGE = YEAR - inp.y, PREV = {}, INJ = HU.natalInjury(nat);
   const months = B.monthsOf(YEAR).map((gz, i) => {
-    const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
+    const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = yunWOf(P0.yun, y.yr);
     let S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月上半" });
     HU.remember(PREV, S.ev, gz + "月上半", i);
     let Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月下半" });
     HU.remember(PREV, Z.ev, gz + "月下半", i);
     const hc = { sex: inp.sex, age: AGE, nat, dg, W, mi: i };
     const S0 = S, Z0 = Z;
-    S = mixHalf(S0, Z0, hc); Z = mixHalf(Z0, S0, hc);
+    S = mixHalf(S0, Z0, hc, null, P0.mixS); Z = mixHalf(Z0, S0, hc, null, P0.mixZ);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
     const both = S.s + Z.s;
@@ -272,7 +281,7 @@ function compute(inp0) {
   };
   const yv = B.judge(nat, rd.r.year), ys = score(yv), yp0 = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
   // 流年總評也用胡一鳴批命：流年干支＋大運干支（依年中所在大運年數消長）作用到本命，逐字論應事
-  const ywY = B.yunW(cur.yr);
+  const ywY = yunWOf(P0.yun, cur.yr);
   const yctx = L => ({ sex: inp.sex, age: AGE, prev: {}, inj: INJ, mi: -1, mlab: "", dg, W: B.weights(nat, L).w, nat, year: true });
   const oYG = B.outer(nat, [YGZ[0], cur.gz[0]], ["流年干", `大運干${Math.round(ywY.gan * 10)}/10`], [1, ywY.gan]);
   const oYZ = B.outer(nat, [YGZ[1], cur.gz[1]], ["流年支", `大運支${Math.round(ywY.zhi * 10)}/10`], [1, ywY.zhi]);
@@ -297,4 +306,4 @@ function compute(inp0) {
     months
   };
 }
-module.exports = { compute };
+module.exports = { compute, PROFILE0 };
