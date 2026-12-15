@@ -73,6 +73,8 @@ function noteText(x) {
     case "拆合": return `${x.a}剋${x.pos}${x.b}，拆開原本的合${x.mate ? "，" + x.mate + "被放出來" : ""}`;
     case "一拍即合": return `原本隔開的${x.a}、${x.b}，因中間的字被帶走而相合`;
     case "放出": return `${x.pos}${x.a}脫離原本的合，重新作用`;
+    case "出干": return `本命${x.pos}${x.b}出干（與外氣${x.b}同字），外氣${x.b}被${x.a}${x.how}，本命這個字跟著${x.how === "剋" ? "受傷" : "被綁住"}`;
+    case "日主出干": return x.how === "在" ? `日主出干：外氣${x.b}就是日主，站上城牆，運勢不穩` : `日主出干${x.how === "剋" ? "受剋" : "被合"}：外氣${x.b}被${x.a}${x.how}，等於日主本身受傷`;
     case "城牆": return `流年的${x.b}還在，流月${x.a}進不了本命，只跟${x.b}作用（${x.rel}）`;
     case "力量": return `${x.a}（${x.lab}）力量${Math.round(x.w * 10)}/10`;
     case "新": return `${x.a}為本命所缺之${WXN[x.e]}`;

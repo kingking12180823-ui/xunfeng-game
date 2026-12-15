@@ -27,8 +27,7 @@ function kinOf(ss, sex, age, pos) {
   const m = { 正官: "女兒", 七殺: "兒子", 正印: "母親", 比肩: "兄弟", 劫財: "姐妹", 正財: age >= 26 ? "妻子" : "女朋友", 偏財: age >= 18 ? "父親、異性緣" : "父親" };
   const f = { 正官: age >= 26 ? "丈夫" : "男朋友", 七殺: "男友、異性緣", 正印: "母親", 比肩: "姐妹", 劫財: "兄弟", 食神: "女兒", 傷官: "兒子", 正財: "父親" };
   let k = (sex === "f" ? f : m)[ss] || "";
-  if (/女兒|兒子/.test(k)) k = age < 25 ? "" : age < 46 ? k.replace(/(女兒|兒子)/, "孩子（$1）") : k.replace(/(女兒|兒子)/, "成年的$1");
-  if (/父親|母親/.test(k) && age >= 50) k = k.replace(/(父親|母親)/, "年長的$1");
+  if (/女兒|兒子/.test(k) && age < 25) k = "";
   if (sex !== "f" && /異性緣/.test(k) && age < 18) k = k.replace("、異性緣", "");
   if (pos === "日支" && !/妻子|丈夫|朋友/.test(k) && age >= 25) k = k ? k + "／另一半" : "另一半";
   return k;
@@ -119,6 +118,31 @@ const pick = (name, tbl, key, st) => (V[name][key] && V[name][key][st]) || tbl[k
 const fill = (s, A, T) => s.replace(/\{A\}/g, A).replace(/\{T\}/g, T);
 const one = s => s.split("、")[0];
 
+// 六親＋發生的事：依「哪個人」×「受傷／被綁／得利／被耗」給具體現象（不套同一句）
+const EVC = ev => /受剋|拆合/.test(ev) ? "hurt" : /合走|被合|一拍即合/.test(ev) ? "bound" : ev === "被洩" ? "drain" : "gain";
+const KT = {
+  配偶: { hurt: "另一半這段壓力大，工作、身體或情緒不順，兩人容易為小事起摩擦", hurtGood: "另一半這段比較收斂，對你的要求或掌控變少", bound: "另一半被外面的事綁住（工作、家族、應酬），陪你的時間變少", gain: "另一半運勢轉好，幫得上你", gainBad: "另一半這段強勢，主導權在對方，意見多、管得多", drain: "另一半為家裡或工作付出多，比較累" },
+  父親: { hurt: "父親這段事情不順，多留意他的作息與出門安全", hurtGood: "父親自己事情多、管你比較少，你反而能自己作主", bound: "父親被其他事綁住（家族事務、財務安排、照顧別人），需要你出面協調", gain: "父親狀態好，能給你支援或資源", gainBad: "父親這段意見多、管得多，常要你配合他的安排", drain: "父親為家裡付出多，消耗大" },
+  母親: { hurt: "母親這段事情不順，多留意她的作息與出門安全", hurtGood: "母親自己事情多、管你比較少，你反而輕鬆", bound: "母親被其他事綁住（家族事務、照顧別人），需要你出面協調", gain: "母親狀態好，能給你支援或照顧", gainBad: "母親這段關心變干涉，管得多、唸得多", drain: "母親為家裡付出多，消耗大" },
+  子女: { hurt: "{X}這段不順，課業、工作或人際有壓力，要多關心", hurtGood: "{X}那邊有點小挫折，但對你的負擔反而減輕", bound: "{X}被自己的事綁住：學業、工作，或感情定下來（訂婚、簽約、搬出去），跟你相處的時間變少", gain: "{X}有好表現或好消息（考試、升遷、作品）", gainBad: "{X}的事變多、要求變多，花你的錢和心力", drain: "{X}在自己的事上花錢花力氣，可能需要你資助" },
+  手足: { hurt: "{X}那邊不順，可能需要你幫忙或借錢", hurtGood: "{X}自顧不暇，跟你爭的少了", bound: "{X}被自己的家庭或工作綁住，互動變少；或和你有共同財務、合夥綁在一起", gain: "{X}狀況好，彼此能互相幫忙", gainBad: "{X}存在感變強，容易跟你爭資源或要你幫忙", drain: "{X}向你求助的機會變多" },
+  異性: { hurt: "感情有變數，和異性容易起爭執", hurtGood: "爛桃花變少，心比較定", bound: "異性緣被綁住：有對象的感情定下來，或被一段關係牽住", gain: "異性緣旺，有新的對象或邀約", gainBad: "桃花多是非，容易因感情花錢或分心", drain: "為感情付出多、花費大" }
+};
+function kinText(kin, ev, good) {
+  if (!kin) return "";
+  let c = EVC(ev); if (good != null) { if (c === "gain" && !good) c = "gainBad"; else if (c === "hurt" && good) c = "hurtGood"; }
+  const out = [];
+  kin.split(/[、／]/).forEach(k => {
+    const role = /妻子|丈夫|另一半|女朋友|男朋友/.test(k) ? "配偶" : /父親/.test(k) ? "父親" : /母親/.test(k) ? "母親" : /女兒|兒子/.test(k) ? "子女" : /兄弟|姐妹/.test(k) ? "手足" : /異性緣|男友/.test(k) ? "異性" : "";
+    if (!role) return;
+    let t = KT[role][c].replace("{X}", k);
+    if (role === "配偶" && /妻子|丈夫/.test(k)) t = t.replace("另一半", k);
+    if (role === "子女") t += "（無子女者應在晚輩、部屬）";
+    if (!out.some(o => o.r === role)) out.push({ r: role, t });
+  });
+  return out.map(o => o.t).join("；");
+}
+
 // 本命原局已受傷的字（相鄰同層、剋得動）：胡一鳴「原局的傷要大運流年流月引動才應驗」
 function natalInjury(nat) {
   const out = {};
@@ -163,9 +187,7 @@ function eventOf(h, ctx) {
     const key = (ae + 2) % 5 === h.e ? ag + ">" + tg : (h.e + 2) % 5 === ae ? tg + ">" + ag : "";
     const kin0 = kinOf(ss0, sex, age, h.pos);
     core = `${ss0}被${shishen(dg, h.by)}合住：` + (HE2[tg + "<" + ag] || pick("HE", HE, key, st) || "被牽住，有人守著但不能自由使用");
-    if (/妻子|丈夫|配偶|男朋友|女朋友|男友/.test(kin0) && age >= 20 && age < 50) core += "；落在感情上，是定下來、承諾，或另一半被外面的事拉走";
-    else if (/孩子|兒子|女兒/.test(kin0)) core += `；落在${kin0.replace(/、.*/, "")}身上，他的事要你出面、占去心力`;
-    else if (/父親|母親/.test(kin0)) core += `；落在${kin0.replace(/、.*/, "")}身上，要多花時間陪、處理他的事`;
+    { const kt = kinText(kin0, h.ev, null); if (kt) core += "；落在家人：" + kt; }
     if (pv && pv.dir < 0 && pv.ev !== "合走") cont = `接續${pv.m}那段${T}的不順，這段以談和、交換條件或暫時擱置收場`;
     else if (pv && pv.dir > 0) cont = `${pv.m}熱起來的${T}，這段被綁定下來，可能是簽約、承諾或定案`;
     else if (pv && pv.ev === "合走") cont = `${T}從${pv.m}起就被牽住，到現在還沒鬆開`;
@@ -230,6 +252,10 @@ function sentence(ev, area) {
     return t + (dur.length ? "（" + dur.join("；") + "）" : "");
   }
   const who = area === "關係家庭" ? ev.kin : area === "人際" ? ev.soc : "";
+  if (area === "關係家庭" && ev.kin) {
+    const lab = (ev.core.match(/^【[^】]*】/) || [""])[0];
+    return `${lab}${kinText(ev.kin, ev.ev, ev.good)}〔${ev.good ? "對你有利" : "對你不利"}〕` + (ev.cont ? "。" + ev.cont : "");
+  }
   if (who && ev.ev !== "合走" && ev.ev !== "拆合") {
     const lab = ev.core.split("：")[0];
     const state = ev.ev === "解套" ? "原本被壓著，這段鬆綁" : ev.dir > 0 ? "得到助力、事情變多" : "那邊受壓、事情不順";
@@ -300,6 +326,7 @@ function read(ctx, o, d) {
     if (e.external) return; const k = [e.tg, e.ev, e.ag || "", e.dir].join("|");
     if (!mg[k]) { mg[k] = Object.assign({}, e); return; }
     const m = mg[k]; m.x += e.x; m.src += "；" + e.src;
+    if (e.pos && m.pos !== e.pos && e.ch) m.core = m.core.replace(/^【([^】]*?)(出干受剋|出干被合|受剋|被拆合|得生|得助|被洩|被合住|鬆開|被牽合|解套)】/, (_, t, w) => t.includes(e.pos) ? `【${t}${w}】` : `【${t}、${e.pos}${e.ch}${e.ss}${w}】`);
     if (e.kin && !m.kin.includes(e.kin)) m.kin = m.kin ? m.kin + "、" + e.kin : e.kin;
     if (e.soc && !m.soc.includes(e.soc)) m.soc = m.soc ? m.soc + "；" + e.soc : e.soc;
     if (e.selfInj) { m.selfInj = true; m.cont = e.cont; } else if (!m.cont && e.cont) m.cont = e.cont;
