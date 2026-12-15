@@ -268,6 +268,13 @@ function read(ctx, o, d) {
   });
   // 外氣之間的作用（胡：運年月先自己打一架）
   (o.notes || []).forEach(nt => {
+    if (nt.t === "城牆") {
+      const ag = B.groupOf(ctx.dg, B.item(nt.a, "").e), tg = B.groupOf(ctx.dg, B.item(nt.b, "").e), st = stageOf(ctx.age);
+      const how = { 生: "反而把流年的力量推得更大", 助: "反而把流年的力量推得更大", 洩: "把流年的力量洩掉一些", 剋: "削弱流年的力量（剋不盡）", 擋: "直接被擋下" }[nt.rel];
+      evs.push({ tg, ag, dir: 0, x: 0, kin: "", soc: "", ev: "城牆", external: true,
+        core: `【流月${nt.a}${shishen(ctx.dg, nt.a)}被擋在城外】流年的${nt.b}${shishen(ctx.dg, nt.b)}還在，流月${one(MATTER[ag][st])}的事進不到你身上，${how}`, cont: "", tail: "", src: `城牆：流月${nt.a}遇流年氣${nt.b}（${nt.rel}）` });
+      return;
+    }
     if (nt.t !== "外剋" && nt.t !== "外合") return;
     const ag = B.groupOf(ctx.dg, B.item(nt.a, "").e), tg = B.groupOf(ctx.dg, B.item(nt.b, "").e), st = stageOf(ctx.age);
     evs.push({ tg, ag, dir: 0, x: 0, kin: "", soc: "", ev: nt.t, external: true,

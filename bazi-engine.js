@@ -131,7 +131,8 @@
   // 5. 剩下的外氣加入本命一起流通，與原本命比較得出增減
   function outerLayer(nat, isGan, ds, notes) {
     const base = isGan ? nat.scoreG : nat.scoreZ;
-    const free = () => ds.filter(x => !x.out && !x.bound);
+    const free = () => ds.filter(x => !x.out && !x.bound && !x.blocked);
+    const isM = x => /^月[干支]$/.test(x.lab || ""), isY = x => /年.氣/.test(x.lab || "");
     for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) {
       const a = ds[i], b = ds[j];
       if (a.out || a.bound || b.out || b.bound) continue;
@@ -151,14 +152,28 @@
     }));
     list = rebuild(nat, isGan, removed, broken);
     const order = n => POS_ORDER.indexOf(n.pos);
-    free().forEach(x => {
+    const heNat = x => {
       const n = list.filter(n => !n.skip && !n.he && !removed.has(n.pos) && pairKey(n.ch, x.ch, isGan ? GAN_HE : ZHI_HE)).sort((p, q) => order(p) - order(q))[0]
         || list.find(n => removed.has(n.pos) && pairKey(n.ch, x.ch, isGan ? GAN_HE : ZHI_HE));
       if (!n) return;
       x.bound = true;
       if (!removed.has(n.pos)) { removed.add(n.pos); notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e, la: x.lab, k: x.k, s: x.s }); }
       else notes.push({ t: "合", a: x.ch, b: n.ch, pos: n.pos, e: n.e, again: true });
+    };
+    // 城牆（老師裁定，依胡一鳴外圍先發生）：流年的氣在、且沒被大運或本命合住 → 流月進不了本命，只能先跟流年的氣作用
+    free().filter(x => !isM(x)).forEach(heNat);
+    const walls = free().filter(isY);
+    if (walls.length) free().filter(isM).forEach(m => {
+      m.blocked = true;
+      const w = walls.find(w => gen(m.e) === w.e || m.e === w.e || gen(w.e) === m.e || ctl(m.e) === w.e) || walls[0];
+      let rel = "擋";
+      if (gen(m.e) === w.e) { w.s += m.s / 2; rel = "生"; }
+      else if (m.e === w.e) { w.s += m.s / 2; rel = "助"; }
+      else if (gen(w.e) === m.e) { w.s = Math.max(w.s - m.s / 2, w.s / 2); rel = "洩"; }
+      else if (ctl(m.e) === w.e) { w.s = Math.max(w.s - m.s / 4, w.s / 2); rel = "剋"; }
+      notes.push({ t: "城牆", a: m.ch, b: w.ch, la: m.lab, lb: w.lab, rel });
     });
+    free().filter(isM).forEach(heNat);
     free().forEach(x => {
       const n = list.filter(n => !n.skip && n.he === "合" && !removed.has(n.pos) && ctl(x.e) === n.e && canKill(x, n)).sort((p, q) => order(p) - order(q))[0];
       if (!n) return;
@@ -194,7 +209,7 @@
       else if (gen(n.e) === x.e) { ev = "被洩"; dir = -1; v /= 2; }
       if (ev) hits.push({ pos: n.pos, ch: n.ch, e: n.e, ev, by: x.ch, byLab: x.lab, k: x.k, s: guard ? v / 2 : v, dir, guard });
     }));
-    const f = flow(list.concat(rem.map(x => { const y = item(x.ch, "外", "dyn"); return y; })));
+    const f = flow(list.concat(rem.map(x => { const y = item(x.ch, "外", "dyn"); y.s = x.s; return y; })));
     return { delta: [0, 1, 2, 3, 4].map(e => f.score[e] - base[e]), removed: [...removed], broken: [...broken], hits };
   }
   // wts：各外氣字的力量比例（0～1）。大運：天干第 1 年 10 分逐年遞減、地支第 1 年 1 分逐年遞增（老師裁定）

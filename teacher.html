@@ -66,7 +66,7 @@ main{padding:12px 12px 40px}
 </style>
 </head>
 <body><main>
-<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.7（12/15：胡一鳴批命・十神點名・合論綁住現象・流年總評逐字）</div>
+<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.8（12/15：城牆・干支氣 7.5／2.5・胡一鳴批命・十神點名・合論綁住）</div>
 <div class="card noprint">
   <form id="f">
     <label>推算年 <input type="number" id="yr" value="2027" min="1900" max="2100" style="width:5.5em"></label>
@@ -154,7 +154,7 @@ function render(r){
   <div class="r2"><span class="pill ${cl(m.S.s)}">上半月 ${m.S.sym}</span><span class="pill ${cl(m.Z.s)}">下半月 ${m.Z.sym}</span></div></summary>
   <div class="mb"><div class="mute" style="margin-bottom:8px">大運 ${m.yun}</div>
   <div class="st">本月六大面向</div>${CG(MC(m))}
-  <div class="tabs"><button type="button" class="tb on" data-p="S">上半月・天干<br><small>事情在明處</small></button><button type="button" class="tb" data-p="Z">下半月・地支<br><small>暗中、出其不意</small></button></div>
+  <div class="tabs"><button type="button" class="tb on" data-p="S">上半月・干氣為主<br><small>事情在明處</small></button><button type="button" class="tb" data-p="Z">下半月・支氣為主<br><small>暗中、出其不意</small></button></div>
   <div class="pane" data-p="S"><span class="sc ${cl(m.S.s)}">${m.S.sym}（${m.S.s}）</span>${H(m.S)}</div>
   <div class="pane" data-p="Z" hidden><span class="sc ${cl(m.Z.s)}">${m.Z.sym}（${m.Z.s}）</span>${H(m.Z)}</div>
   ${m.zr.length?`<div class="note zr"><b>沖合提醒</b><br>${m.zr.map(esc).join("<br>")}</div>`:""}

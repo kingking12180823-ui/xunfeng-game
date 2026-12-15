@@ -73,6 +73,7 @@ function noteText(x) {
     case "拆合": return `${x.a}剋${x.pos}${x.b}，拆開原本的合${x.mate ? "，" + x.mate + "被放出來" : ""}`;
     case "一拍即合": return `原本隔開的${x.a}、${x.b}，因中間的字被帶走而相合`;
     case "放出": return `${x.pos}${x.a}脫離原本的合，重新作用`;
+    case "城牆": return `流年的${x.b}還在，流月${x.a}進不了本命，只跟${x.b}作用（${x.rel}）`;
     case "力量": return `${x.a}（${x.lab}）力量${Math.round(x.w * 10)}/10`;
     case "新": return `${x.a}為本命所缺之${WXN[x.e]}`;
     case "助": return `${x.a}助${WXN[x.e]}`;
@@ -203,6 +204,19 @@ function solarize(inp) {
   return { inp: Object.assign({}, inp, { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), hour: t.getUTCHours(), minute: t.getUTCMinutes() }), solar };
 }
 
+// 上半月以干氣為主（7.5）、支氣為輔（2.5）；下半月反之（老師裁定，比照大運比例）
+const MIX = +(process.env.MIX || 0.75);
+function mixHalf(A, Bx, hctx, base) {
+  const scale = (evs, k) => evs.map(e => Object.assign({}, e, { x: e.x * k }));
+  const evs = scale(A.ev, MIX).concat(scale(Bx.ev, 1 - MIX));
+  const v = Math.round((A.v * MIX + Bx.v * (1 - MIX)) * 10) / 10, s = score(v);
+  const mainOf = L => L.filter(e => !e.external).sort((a, b) => Math.abs(b.x) - Math.abs(a.x));
+  const hu = { main: mainOf(evs), ext: evs.filter(e => e.external) };
+  const pl = huPlain(hu, v, s, A.plain);
+  return Object.assign({}, A, { v, s, sym: sym(s), plain: pl, ev: evs, cats: HU.areas(evs.filter(e => !e.external), hctx),
+    calc: A.calc + `　｜主層 ${A.v}×0.75 ＋ 輔層 ${Bx.v}×0.25 ＝ ${v}`, notes: [A.notes, Bx.notes].filter(Boolean).join("、"), chars: A.chars + "　／輔：" + Bx.chars });
+}
+
 function compute(inp0) {
   const SZ = solarize(inp0), inp = SZ.inp;
   const YEAR = inp.year || 2027, YGZ = B.yearGZ(YEAR), KM = B.keyMonths(YGZ);
@@ -219,10 +233,13 @@ function compute(inp0) {
   const AGE = YEAR - inp.y, PREV = {}, INJ = HU.natalInjury(nat);
   const months = B.monthsOf(YEAR).map((gz, i) => {
     const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = B.yunW(y.yr);
-    const S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月上半" });
+    let S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月上半" });
     HU.remember(PREV, S.ev, gz + "月上半", i);
-    const Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月下半" });
+    let Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月下半" });
     HU.remember(PREV, Z.ev, gz + "月下半", i);
+    const hc = { sex: inp.sex, age: AGE, nat, dg, W, mi: i };
+    const S0 = S, Z0 = Z;
+    S = mixHalf(S0, Z0, hc); Z = mixHalf(Z0, S0, hc);
     const zr = [];
     natZ.forEach((z, k) => { if (!z) return; if (LIUHE[gz[1]] === z) zr.push(`${gz[1]}合${z}：${POS[k]}有牽絆、合作或喜事`); if (CHONG[gz[1]] === z) zr.push(`${gz[1]}沖${z}：${POS[k]}有變動、奔波`); });
     const both = S.s + Z.s;
