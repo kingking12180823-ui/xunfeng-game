@@ -79,7 +79,7 @@ const AIS = [
   { k: "Claude", env: "ANTHROPIC_API_KEY", model: () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
     call: async (key, model, sys, user) => (await postJSON("https://api.anthropic.com/v1/messages", { "x-api-key": key, "anthropic-version": "2023-06-01" }, { model, max_tokens: 3000, system: sys, messages: [{ role: "user", content: user }] })).content.map(x => x.text || "").join("") }
 ];
-const SYS = "你是八字命理研究者，熟悉司螢居士《八字泄天機》、胡一鳴、黃冠寰、鄭文堡（科學八字）四家論法，參加一場八字圓桌討論。用繁體中文回答，不超過 350 字。不要寫疾病名稱或醫療建議，健康只寫保養方向。必須給明確的吉凶比率（例如 吉60／凶40），不可以說好壞參半。";
+const SYS = "你是八字命理研究者，熟悉司螢居士《八字泄天機》、胡一鳴、黃冠寰、鄭文堡（科學八字）四家論法，參加一場八字圓桌討論。用繁體中文回答，不超過 350 字。不要寫疾病名稱或醫療建議，健康只寫保養方向。必須給明確的吉凶比率（例如 吉60／凶40），不可以說好壞參半。不要使用 Markdown 或任何排版符號（不要用 * 、 # 、 ** ），條列請用「①②③」或「・」，純文字即可。";
 function promptOf(R, actual) {
   return [`命盤：${R.pillars.join(" ")}（${R.sex === "f" ? "女" : "男"}命，${R.age} 歲）；大運 ${R.yun}`,
     `討論時段：${R.gz}月${R.half === "S" ? "上半月（以干氣為主）" : "下半月（以支氣為主）"}（國曆 ${R.from}～${R.to}）`,
