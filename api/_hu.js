@@ -88,7 +88,7 @@ const HE2 = {
   "比劫<印星": "同輩被長輩綁住：兄弟朋友受長輩照顧或管束，跟你牽在一起",
   "印星<比劫": "靠山被同輩綁住：長輩的資源和心思放在兄弟同輩身上"
 };
-const EVT = { 受剋: "受剋", 拆合: "被拆合", 得生: "得生", 比助: "得助", 被洩: "被洩", 合走: "被合住", 放出: "鬆開", 一拍即合: "被牽合", 解套: "解套" };
+const EVT = { 出干受剋: "出干受剋", 出干被合: "出干被合", 受剋: "受剋", 拆合: "被拆合", 得生: "得生", 比助: "得助", 被洩: "被洩", 合走: "被合住", 放出: "鬆開", 一拍即合: "被牽合", 解套: "解套" };
 const CARE = ["筋骨、眼睛、情緒舒展", "心血循環、睡眠、別急躁", "腸胃、飲食規律", "呼吸道、皮膚", "腰膝、泌尿、保暖"];
 const WXN = ["木", "火", "土", "金", "水"];
 const KE_S = { "比劫>財星": "比劫奪財", "財星>印星": "財破印", "印星>食傷": "印剋食傷", "食傷>官殺": "食傷剋官", "官殺>比劫": "官剋比劫" };
@@ -138,8 +138,12 @@ function eventOf(h, ctx) {
   const xi = W[h.e] > 0;
   let mult = 1, core = "", tail = "", cont = "", kind = h.ev;
   const pv = prev[h.pos] && ctx.mi - prev[h.pos].i <= 2 && ctx.mi > prev[h.pos].i ? prev[h.pos] : null;
-  const selfInj = inj[h.pos] && (h.ev === "受剋" || h.ev === "合走" || h.by === inj[h.pos]);
-  if (h.ev === "受剋" || h.ev === "拆合") {
+  const selfInj = inj[h.pos] && (h.ev === "受剋" || h.ev === "合走" || /出干/.test(h.ev) || h.by === inj[h.pos]);
+  if (h.ev === "出干受剋" || h.ev === "出干被合") {
+    const k = h.ev === "出干受剋" ? (KE[ag + ">" + tg] ? fill(pick("KE", KE, ag + ">" + tg, st), A, T) : `${T}受到${A}的壓力`) : (HE2[tg + "<" + ag] || "被綁住，有人守著但不能自由使用");
+    core = `${LAB(h.via)}的${h.ch}和你命中的${h.ch}是同一個字（出干），它被${LAB(h.byLab)}${h.by}${h.ev === "出干受剋" ? "剋" : "合住"}，等於你命中的${T}${h.ev === "出干受剋" ? "受傷" : "被綁住"}：${k.replace(/^[^：]*：/, "")}`;
+    if (pv && pv.dir < 0) cont = `從${pv.m}就開始不順，這次再被引動`;
+  } else if (h.ev === "受剋" || h.ev === "拆合") {
     core = KE[ag + ">" + tg] ? fill(pick("KE", KE, ag + ">" + tg, st), A, T) : `${T}受到${A}的壓力`;
     if (h.ev === "拆合") core = `原本綁在一起的${T}被${A}拆開：合作中斷、關係或安排有變動；${core}`;
     if (pv && pv.dir < 0 && pv.ev !== "合走") cont = `從${pv.m}就開始不順，連續受傷，事情累積到要正面處理`;
@@ -173,8 +177,9 @@ function eventOf(h, ctx) {
     core = `${T}因外力牽線，和原本隔開的人事湊在一起：新的合作、介紹或牽線`;
   }
   const dir = h.dir, L = LAB(h.byLab);
-  if (/大運/.test(L) && (h.ev === "合走" || h.ev === "受剋" || h.ev === "拆合")) cont = (cont ? cont + "；" : "") + `這是大運來${h.ev === "合走" ? "合" : "剋"}，一走好幾年，現象會很明顯、持續`;
-  else if (/流年/.test(L) && (h.ev === "合走" || h.ev === "受剋" || h.ev === "拆合")) cont = (cont ? cont + "；" : "") + `這是流年來${h.ev === "合走" ? "合" : "剋"}，整年都在，不是一時的事`;
+  const L2 = /出干/.test(h.ev) ? LAB(h.via) : L;
+  if (/大運/.test(L2) && (h.ev === "合走" || h.ev === "受剋" || h.ev === "拆合" || /出干/.test(h.ev))) cont = (cont ? cont + "；" : "") + `這是大運${/出干/.test(h.ev) ? "的字出干" : "來" + (h.ev === "合走" ? "合" : "剋")}，一走好幾年，現象會很明顯、持續`;
+  else if (/流年/.test(L2) && (h.ev === "合走" || h.ev === "受剋" || h.ev === "拆合" || /出干/.test(h.ev))) cont = (cont ? cont + "；" : "") + `這是流年${/出干/.test(h.ev) ? "的字出干" : "來" + (h.ev === "合走" ? "合" : "剋")}，整年都在，不是一時的事`;
   core = `【${h.pos}${h.ch}${ss0}${EVT[h.ev] || h.ev}】` + core;
   if (selfInj) { mult = 1.5; cont = (cont ? cont + "；" : "") + `本命原本就有這個傷（${h.pos}${h.ch}被${inj[h.pos]}剋），這次被引動，論重`; }
   const good = dir * (xi ? 1 : -1) > 0;
@@ -183,8 +188,8 @@ function eventOf(h, ctx) {
   if (h.guard) tail += `；好在${h.guard}，不至於嚴重`;
   const x = dir * h.s * W[h.e] * mult * (h.guard ? 1 : 1);
   const kin = kinOf(ss0, sex, age, h.pos), soc = SOC(ss0, st);
-  const verb = { 受剋: "被", 得生: "得", 比助: "得", 被洩: "生", 合走: "被", 拆合: "被" }[h.ev] || "";
-  const src = h.by ? `${h.pos}${h.ch}${ss0}${verb}${(h.byLab || "").replace(/\d+\/10/, "").replace(/^月干$/, "流月干").replace(/^月支$/, "流月支").replace("年干氣", "流年干").replace("年支氣", "流年支")}${h.by}${shishen(dg, h.by)}${{ 受剋: "剋", 得生: "生", 比助: "助", 被洩: "", 合走: "合走", 拆合: "剋而拆合" }[h.ev] || ""}` : `${h.pos}${h.ch}${ss0}${h.ev}`;
+  const verb = { 出干受剋: "出干，被", 出干被合: "出干，被", 受剋: "被", 得生: "得", 比助: "得", 被洩: "生", 合走: "被", 拆合: "被" }[h.ev] || "";
+  const src = h.by ? `${h.pos}${h.ch}${ss0}${verb}${(h.byLab || "").replace(/\d+\/10/, "").replace(/^月干$/, "流月干").replace(/^月支$/, "流月支").replace("年干氣", "流年干").replace("年支氣", "流年支")}${h.by}${shishen(dg, h.by)}${{ 出干受剋: "剋", 出干被合: "合", 受剋: "剋", 得生: "生", 比助: "助", 被洩: "", 合走: "合走", 拆合: "剋而拆合" }[h.ev] || ""}` : `${h.pos}${h.ch}${ss0}${h.ev}`;
   return { year: !!ctx.year, pos: h.pos, ch: h.ch, e: h.e, s: h.s, tg, ag, ss: ss0, ev: kind, dir, x, good, kin, soc, core, cont, tail, src, selfInj, m: mlab };
 }
 
@@ -268,6 +273,15 @@ function read(ctx, o, d) {
   });
   // 外氣之間的作用（胡：運年月先自己打一架）
   (o.notes || []).forEach(nt => {
+    if (nt.t === "日主出干") {
+      const de = B.item(GAN[ctx.dg], "").e, src = `${LAB(nt.la)}${nt.b}＝日主`;
+      if (nt.how === "在") evs.push({ tg: "比劫", dir: 0, x: 0, kin: "", soc: "", ev: "日主出干", external: true,
+        core: `【日主出干】${LAB(nt.la)}的${nt.b}就是你自己，等於你站上了最前面的城牆：這段運勢不穩，有危機點，凡事保守`, cont: "", tail: "", src });
+      else evs.push({ pos: "日主", tg: "比劫", e: de, s: 2, dir: -1, x: -2.5, good: false, kin: "", soc: "", ev: "日主出干受剋",
+        core: `【日主出干${nt.how === "剋" ? "受剋" : "被合"}】${LAB(nt.la)}的${nt.b}就是你自己，被${LAB(nt.lb)}${nt.a}${nt.how === "剋" ? "剋" : "合住"}：等於你本人站在城牆上${nt.how === "剋" ? "挨打" : "被綁住"}，體力、情緒、行車安全要小心，容易被上司或規矩找麻煩，不宜做重大決策或投資`,
+        cont: "", tail: "這是日主本身受傷，不論喜忌都要保守", src });
+      return;
+    }
     if (nt.t === "城牆") {
       const ag = B.groupOf(ctx.dg, B.item(nt.a, "").e), tg = B.groupOf(ctx.dg, B.item(nt.b, "").e), st = stageOf(ctx.age);
       const how = { 生: "反而把流年的力量推得更大", 助: "反而把流年的力量推得更大", 洩: "把流年的力量洩掉一些", 剋: "削弱流年的力量（剋不盡）", 擋: "直接被擋下" }[nt.rel];

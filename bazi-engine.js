@@ -137,15 +137,31 @@
       const a = ds[i], b = ds[j];
       if (a.out || a.bound || b.out || b.bound) continue;
       if (a.lab && a.lab === b.lab && /年.氣/.test(a.lab)) continue; // 同年並氣：彼此不互動（司螢）
-      if (pairKey(a.ch, b.ch, isGan ? GAN_HE : ZHI_HE)) { a.bound = b.bound = true; notes.push({ t: "外合", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
+      if (pairKey(a.ch, b.ch, isGan ? GAN_HE : ZHI_HE)) { a.bound = b.bound = true; a.heMate = b; b.heMate = a; notes.push({ t: "外合", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
     }
     const fx = free().sort((p, q) => (q.yang - p.yang));
     fx.forEach(a => {
       if (a.out) return;
       const b = fx.find(b => b !== a && !b.out && ctl(a.e) === b.e && canKill(a, b) && !(a.lab && a.lab === b.lab && /年.氣/.test(a.lab)));
-      if (b) { b.out = a.out = true; notes.push({ t: "外剋", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
+      if (b) { b.out = a.out = true; b.hitBy = a; notes.push({ t: "外剋", a: a.ch, b: b.ch, la: a.lab, lb: b.lab }); }
     });
     const removed = new Set(), broken = new Set();
+    // 出干（鄭文堡、胡一鳴；老師裁定）：外氣與本命同字，本命那個字就站上城牆，跟外氣當一個字看。
+    // 外氣被剋 → 本命同字跟著受傷；外氣被合 → 本命同字跟著被綁。日主只算流年、流月出干（鄭：大運出干不等於日主出干）。
+    const natL = isGan ? nat.stems : nat.bra;
+    ds.forEach(d => {
+      const by = d.hitBy || (d.bound && d.heMate) || null, how = d.hitBy ? "剋" : by ? "合" : null;
+      natL.filter(n => n.ch === d.ch).forEach(n => {
+        if (n.skip) {
+          if (/大運/.test(d.lab || "")) return;
+          notes.push({ t: "日主出干", how: how || "在", a: by ? by.ch : "", b: d.ch, la: d.lab, lb: by ? by.lab : "" });
+          return;
+        }
+        if (!how || removed.has(n.pos)) return;
+        removed.add(n.pos);
+        notes.push({ t: "出干", how, a: by.ch, b: d.ch, pos: n.pos, la: d.lab, lb: by.lab, s: d.s });
+      });
+    });
     let list = rebuild(nat, isGan, removed, broken);
     free().forEach(x => list.forEach(n => {
       if (n.he === "化" && n.e !== n.e0 && !broken.has(n.pos) && gen(x.e) === n.e0) { broken.add(n.pos); notes.push({ t: "破化", a: x.ch, b: n.ch, pos: n.pos, from: n.e, to: n.e0 }); }
@@ -198,6 +214,7 @@
     // 逐字受傷或得利（胡一鳴：看哪件事，就看代表那件事的字受傷或得利）
     const hits = [];
     notes.forEach(nt => { if ((nt.t === "合" && !nt.again) || nt.t === "拆合") { const n0 = (isGan ? nat.stems : nat.bra).find(n => n.pos === nt.pos); if (n0 && nt.k != null && !hits.some(h => h.pos === nt.pos && (h.ev === "合走" || h.ev === "拆合"))) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t === "合" ? "合走" : "拆合", by: nt.a, byLab: nt.la || "", k: nt.k, s: nt.s || 1, dir: -1 }); } });
+    notes.forEach(nt => { if (nt.t === "出干") { const n0 = (isGan ? nat.stems : nat.bra).find(n => n.pos === nt.pos); if (n0 && !hits.some(h => h.pos === nt.pos && /出干/.test(h.ev))) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.how === "剋" ? "出干受剋" : "出干被合", by: nt.a, byLab: nt.lb || "", via: nt.la || "", k: -1, s: nt.s || 1, dir: -1 }); } });
     notes.forEach(nt => { if (nt.t === "放出" || nt.t === "一拍即合") { const n0 = list.find(n => n.pos === nt.pos); if (n0) hits.push({ pos: nt.pos, ch: n0.ch, e: n0.e, ev: nt.t, by: "", byLab: "", k: -1, s: 0.5, dir: nt.t === "放出" ? 1 : -1 }); } });
     list.filter(n => !n.skip).forEach(n => rem.forEach(x => {
       let ev = null, dir = 0, v = x.s, guard = "";
