@@ -71,13 +71,13 @@ async function postJSON(url, headers, body) {
 }
 const AIS = [
   { k: "DeepSeek", env: "DEEPSEEK_API_KEY", model: () => process.env.DEEPSEEK_MODEL || "deepseek-v4-pro",
-    call: async (key, model, sys, user) => (await postJSON("https://api.deepseek.com/chat/completions", { Authorization: "Bearer " + key }, { model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 900 })).choices[0].message.content },
+    call: async (key, model, sys, user) => { const m = (await postJSON("https://api.deepseek.com/chat/completions", { Authorization: "Bearer " + key }, { model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_tokens: 6000 })).choices[0].message; return (m.content || "").trim() || "（只有思考過程，沒有寫出結論）\n" + clip(m.reasoning_content, 1500); } },
   { k: "GPT", env: "OPENAI_API_KEY", model: () => process.env.OPENAI_MODEL || "gpt-6.1-sol",
-    call: async (key, model, sys, user) => (await postJSON("https://api.openai.com/v1/chat/completions", { Authorization: "Bearer " + key }, { model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_completion_tokens: 1500 })).choices[0].message.content },
+    call: async (key, model, sys, user) => (await postJSON("https://api.openai.com/v1/chat/completions", { Authorization: "Bearer " + key }, { model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_completion_tokens: 6000 })).choices[0].message.content },
   { k: "Gemini", env: "GEMINI_API_KEY", model: () => process.env.GEMINI_MODEL || "gemini-4-argon",
     call: async (key, model, sys, user) => { const j = await postJSON(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": key }, { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }], store: false }); return ((j.candidates || [])[0] || {}).content.parts.map(p => p.text || "").join(""); } },
   { k: "Claude", env: "ANTHROPIC_API_KEY", model: () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-    call: async (key, model, sys, user) => (await postJSON("https://api.anthropic.com/v1/messages", { "x-api-key": key, "anthropic-version": "2023-06-01" }, { model, max_tokens: 1200, system: sys, messages: [{ role: "user", content: user }] })).content.map(x => x.text || "").join("") }
+    call: async (key, model, sys, user) => (await postJSON("https://api.anthropic.com/v1/messages", { "x-api-key": key, "anthropic-version": "2023-06-01" }, { model, max_tokens: 3000, system: sys, messages: [{ role: "user", content: user }] })).content.map(x => x.text || "").join("") }
 ];
 const SYS = "你是八字命理研究者，熟悉司螢居士《八字泄天機》、胡一鳴、黃冠寰、鄭文堡（科學八字）四家論法，參加一場八字圓桌討論。用繁體中文回答，不超過 350 字。不要寫疾病名稱或醫療建議，健康只寫保養方向。必須給明確的吉凶比率（例如 吉60／凶40），不可以說好壞參半。";
 function promptOf(R, actual) {
