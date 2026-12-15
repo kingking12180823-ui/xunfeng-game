@@ -144,7 +144,7 @@ function relCards(dg, W, hits, sex, labels) {
 
 // 白話結論改由應事組成（胡一鳴：哪個字受傷、哪個字集氣就是應事），不套固定句子；比喻層沿用
 function huPlain(hu, v, s, base) {
-  const R_ = ratio(v), top = hu.main.slice(0, 2);
+  const R_ = ratio(v), top = hu.main.slice(0, hu.main.length > 2 && hu.main[2].year ? 3 : 2);
   if (!top.length) return Object.assign({}, base, { head: base.head.replace(/：.*/, "：這半月外來的字沒有作用到你命中的字，照原本步調"), short: "平順，照原步調" });
   if (R_.flat) { R_.g = top[0].good ? 55 : 45; R_.x = 100 - R_.g; R_.flat = false; }
   const vd = s === 0 ? (R_.g > 50 ? "平偏吉" : "平偏糟") : verdict(s);
@@ -253,7 +253,16 @@ function compute(inp0) {
       ? "你本身的力量偏強，像電量滿格的手機：最需要的是把電用出去（表現、賺錢、承擔責任），最怕再一直充電（同類競爭、靠山太多）。"
       : "你本身的力量偏弱，像電量偏低的手機：最需要的是充電（貴人、朋友幫忙），最怕同時開太多程式（花錢、表現、壓力一起來）。"
   };
-  const yv = B.judge(nat, rd.r.year), ys = score(yv), yp = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
+  const yv = B.judge(nat, rd.r.year), ys = score(yv), yp0 = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
+  // 流年總評也用胡一鳴批命：流年干支＋大運干支（依年中所在大運年數消長）作用到本命，逐字論應事
+  const ywY = B.yunW(cur.yr);
+  const yctx = L => ({ sex: inp.sex, age: AGE, prev: {}, inj: INJ, mi: -1, mlab: "", dg, W: B.weights(nat, L).w, nat, year: true });
+  const oYG = B.outer(nat, [YGZ[0], cur.gz[0]], ["流年干", `大運干${Math.round(ywY.gan * 10)}/10`], [1, ywY.gan]);
+  const oYZ = B.outer(nat, [YGZ[1], cur.gz[1]], ["流年支", `大運支${Math.round(ywY.zhi * 10)}/10`], [1, ywY.zhi]);
+  const hG = HU.read(yctx("G"), oYG, oYG.delta), hZ = HU.read(yctx("Z"), oYZ, oYZ.delta);
+  const yEv = hG.evs.concat(hZ.evs);
+  const yearCats = HU.areas(yEv.filter(e => !e.external), yctx("G"));
+  const yp = huPlain({ main: hG.main.concat(hZ.main).sort((a, b) => Math.abs(b.x) - Math.abs(a.x)).slice(0, 3), ext: hG.ext.concat(hZ.ext) }, yv, ys, yp0);
   const halves = []; months.forEach(m => { halves.push({ m, h: "上半月", s: m.S.v }); halves.push({ m, h: "下半月", s: m.Z.v }); });
   const best = halves.slice().sort((a, b) => b.s - a.s).slice(0, 2), worst = halves.slice().sort((a, b) => a.s - b.s).slice(0, 2);
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;
@@ -266,7 +275,7 @@ function compute(inp0) {
     strong: XJ.strong, xi: XJ.xi.map(e => WXN[e] + "（" + B.groupOf(dg, e) + "）"), ji: XJ.ji.map(e => WXN[e] + "（" + B.groupOf(dg, e) + "）"),
     special: !!nat.special,
     dayun: { text: DY.text, start: DY.start.toISOString().slice(0, 10), forward: DY.forward, seq: DY.seq.slice(0, 9).map(s => ({ gz: s.gz, from: s.from, to: s.to, age: s.age, ss: shishen(dg, s.gz[0]) + "／" + shishen(dg, s.gz[1]) })), cur: cur.gz },
-    basis, yearPlain: yp, yearTell, yearScore: ys,
+    basis, yearPlain: yp, yearCats, yearTell, yearScore: ys,
     year: { axis: rd.axisLine, lead: rd.strength.lead, xi: rd.strength.xi, ji: rd.strength.ji, xie: rd.strength.xie, main: rd.main ? rd.main.d : "", ss: shishen(dg, YGZ[0]) + "／" + shishen(dg, YGZ[1]) },
     months
   };

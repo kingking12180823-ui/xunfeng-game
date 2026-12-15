@@ -66,7 +66,7 @@ main{padding:12px 12px 40px}
 </style>
 </head>
 <body><main>
-<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.6（12/15：胡一鳴批命・逐字應事・合論現象・接續前月・依年紀性別）</div>
+<h1><span id="ttl">丁未年</span>・流月詳批（老師專用）</h1><div style="opacity:.6;font-size:12px;margin:-4px 0 8px">推算規則 v1.7（12/15：胡一鳴批命・十神點名・合論綁住現象・流年總評逐字）</div>
 <div class="card noprint">
   <form id="f">
     <label>推算年 <input type="number" id="yr" value="2027" min="1900" max="2100" style="width:5.5em"></label>
@@ -134,11 +134,11 @@ function render(r){
  <div class="wx">${B_.weights.map(x=>`<div class="chip"><b>${x.w}</b>${x.pn}<br><span class="${x.k>0?"good":"bad"}">${x.k>0?"喜 +":"忌 "}${Math.round(x.k*10)/10}</span></div>`).join("")}</div></div>
  <div class="step"><span class="n">3</span><b>每半個月算一次</b><p style="margin:6px 0 0">把那半個月進來的字（當月干支、${r.ygz||"丁未"}年的氣、你的大運）放進八字，看每種五行變多或變少，乘上加權後加總。喜的變多、忌的變少就是正分。</p></div>
  <div class="step"><span class="n">4</span><b>換成分數與吉凶比率</b><p style="margin:6px 0 0">加總÷5，取到 0.5，介於 -2～+2：+2 好、+0.5 偏吉、0 平、-0.5～-1 偏糟、-1.5 以下糟。吉凶比率＝50＋加總×6（10～90），例如加總 +3.5 就是吉 70／凶 30。</p></div></div>`;
- h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p class="verdict">${esc(Y.head)}</p><p style="margin:4px 0">${esc(Y.an)}</p>
- <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell)}</p></div>
- <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
  const CS=v=>v>=1.5?"◎":v>=0.5?"○":v>-0.5?"―":v>-1.5?"☆":"★",CW=v=>v>=1.5?"好":v>=0.5?"偏吉":v>-0.5?"平":v>-1.5?"偏糟":"糟",cl=v=>v>0?"good":v<0?"bad":"";
  const CG=cs=>`<div class="cg">${cs.map(c=>`<div class="cc ${cl(c.v)}"><div class="cn">${c.name}${c.du?`<span class="du"><i class="${cl(c.du[0].v)}">上${c.du[0].sym}</i><i class="${cl(c.du[1].v)}">下${c.du[1].sym}</i></span>`:`<span>${c.sym} ${c.word}</span>`}</div><div class="ct">${c.t.split("\n").map(l=>c.t.includes("\n")?`<div class="li">• ${esc(l)}</div>`:esc(l)).join("")}</div>${c.src?`<div class="cs">${esc(c.src)}</div>`:""}</div>`).join("")}</div>`;
+ h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p class="verdict">${esc(Y.head)}</p><p style="margin:4px 0">${esc(Y.an)}</p>${r.yearCats?`<div class="st">全年六大面向</div>${CG(r.yearCats)}`:""}
+ <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell)}</p></div>
+ <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
  const H=(x)=>`<p class="verdict" style="font-size:16px">${esc(x.plain.head)}</p>
   <p style="margin:4px 0 10px">${esc(x.plain.an)}</p>${CG(x.cats)}
   <details><summary class="mute">術語依據</summary>
