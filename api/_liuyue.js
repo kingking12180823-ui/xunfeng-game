@@ -279,7 +279,10 @@ function compute0(inp0, P0) {
       ? "你本身的力量偏強，像電量滿格的手機：最需要的是把電用出去（表現、賺錢、承擔責任），最怕再一直充電（同類競爭、靠山太多）。"
       : "你本身的力量偏弱，像電量偏低的手機：最需要的是充電（貴人、朋友幫忙），最怕同時開太多程式（花錢、表現、壓力一起來）。"
   };
-  const yv = B.judge(nat, rd.r.year), ys = score(yv), yp0 = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
+  // 年度總評＝24 個半月的平均（老師：年度與分月必須一致，不能年講吉、月月糟）
+  const HV = []; months.forEach(m => { HV.push(m.S.v); HV.push(m.Z.v); });
+  const yv = Math.round(HV.reduce((a, b) => a + b, 0) / HV.length * 10) / 10, ys = score(yv), yp0 = plainOf(dg, W, rd.r.year.delta, yv, ys, prot);
+  const yCnt = { g: HV.filter(v => v > 0.05).length, z: HV.filter(v => Math.abs(v) <= 0.05).length, x: HV.filter(v => v < -0.05).length };
   // 流年總評也用胡一鳴批命：流年干支＋大運干支（依年中所在大運年數消長）作用到本命，逐字論應事
   const ywY = yunWOf(P0.yun, cur.yr);
   const yctx = L => ({ sex: inp.sex, age: AGE, prev: {}, inj: INJ, mi: -1, mlab: "", dg, W: B.weights(nat, L).w, nat, year: true });
@@ -287,8 +290,14 @@ function compute0(inp0, P0) {
   const oYZ = B.outer(nat, [YGZ[1], cur.gz[1]], ["流年支", `大運支${Math.round(ywY.zhi * 10)}/10`], [1, ywY.zhi]);
   const hG = HU.read(yctx("G"), oYG, oYG.delta), hZ = HU.read(yctx("Z"), oYZ, oYZ.delta);
   const yEv = hG.evs.concat(hZ.evs);
-  const yearCats = HU.areas(yEv.filter(e => !e.external), yctx("G"));
+  const yearCats = HU.areas(yEv.filter(e => !e.external), yctx("G")).map(c => {
+    const vs = []; months.forEach(m => ["S", "Z"].forEach(k => { const x = (m[k].cats || []).find(q => q.name === c.name); if (x) vs.push(x.v); }));
+    const v = Math.round(vs.reduce((a, b) => a + b, 0) / (vs.length || 1) * 10) / 10;
+    const g = vs.filter(x => x > 0.05).length, b = vs.filter(x => x < -0.05).length;
+    return Object.assign({}, c, { v, sym: catSym(v), word: catWord(v), t: `全年 ${vs.length} 個半月：偏吉 ${g}、偏凶 ${b}、持平 ${vs.length - g - b}\n流年與大運的背景：` + c.t.split("\n").join("\n流年與大運的背景：") });
+  });
   const yp = huPlain({ main: hG.main.concat(hZ.main).sort((a, b) => Math.abs(b.x) - Math.abs(a.x)).slice(0, 3), ext: hG.ext.concat(hZ.ext) }, yv, ys, yp0);
+  yp.head = yp.head.replace("：", `：全年 24 個半月，偏吉 ${yCnt.g}、偏凶 ${yCnt.x}${yCnt.z ? "、持平 " + yCnt.z : ""}；流年與大運的背景是`);
   const halves = []; months.forEach(m => { halves.push({ m, h: "上半月", s: m.S.v }); halves.push({ m, h: "下半月", s: m.Z.v }); });
   const best = halves.slice().sort((a, b) => b.s - a.s).slice(0, 2), worst = halves.slice().sort((a, b) => a.s - b.s).slice(0, 2);
   const nm = x => `國曆 ${x.m.from}～${x.m.to}${x.h}`;

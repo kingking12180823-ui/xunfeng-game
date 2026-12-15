@@ -140,12 +140,13 @@ function render(r){
  const TG=t=>{const m=/^(上半月|下半月)：/.exec(t),pre=m?m[1]+"　":"";let x=esc(m?t.slice(m[0].length):t),first=true;x=x.replace(/【([^】]*)】/g,(_,g)=>{const r=`<span class="tg">${first?pre:""}【${g}】</span>`;first=false;return r});return first&&pre?`<span class="tg">${pre}</span>`+x:x};
  const SYM=c=>c.du?`<span class="du"><i class="${cl(c.du[0].v)}">上${c.du[0].sym}</i><i class="${cl(c.du[1].v)}">下${c.du[1].sym}</i></span>`:`<span>${c.sym} ${c.word}</span>`;
  const CG=cs=>`<div class="cg">${cs.map(c=>`<details class="cc ${cl(c.v)}"><summary class="cn">${c.name}${SYM(c)}</summary><div class="ct">${c.t.split("\n").map(l=>`<div class="li">${TG(l)}</div>`).join("")}</div>${c.src?`<div class="cs">${esc(c.src)}</div>`:""}</details>`).join("")}</div>`;
+ const VS=h=>{const m=/^(.+?）)：([\s\S]*)$/.exec(h||"");return m?[m[1],m[2]]:[h||"",""]};
+ const EVD=(h,an,x)=>{const [v,d]=VS(h),tags=(d.match(/【[^】]*】/g)||[]);return `<p class="verdict ${x?cl(x.s):""}" style="font-size:17px;margin-bottom:6px">${x?String(x.sym).split(" ")[0]+" ":""}${esc(v)}</p>${d?`<details class="lv"><summary>應事（${tags.length||1} 件）<small>${esc(tags.map(t=>t.replace(/[【】]/g,"")).join("、")||d.slice(0,30))}</small></summary><p class="verdict" style="font-size:15px">${TG(d)}</p>${an?`<p style="margin:4px 0">${esc(an)}</p>`:""}</details>`:""}`};
  const LV=(title,cs)=>`<details class="lv"><summary>${title}<small>${cs.map(c=>`<span class="${cl(c.v)}">${c.name}${c.du?c.du[0].sym+"/"+c.du[1].sym:c.sym}</span>`).join("　")}</small></summary>${CG(cs)}</details>`;
- h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2><p class="verdict">${TG(Y.head)}</p><p style="margin:4px 0">${esc(Y.an)}</p>${r.yearCats?LV("全年六大面向",r.yearCats):""}
- <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(r.yearTell.replace(/【[^】]*】/g,""))}</p></div>
+ h+=`<div class="card"><h2>${r.ygz||"丁未"}流年總評（${r.Y||2027}）</h2>${EVD(Y.head,Y.an)}${r.yearCats?LV("全年六大面向",r.yearCats):""}
+ <details class="lv tell"><summary>說給客人聽</summary><button type="button" class="cp">複製</button><p>${esc(r.yearTell.replace(/【[^】]*】/g,""))}</p></details>
  <details><summary class="mute">術語依據</summary><p style="margin:4px 0">${esc(r.year.axis)}（流年${esc(r.year.ss)}）：${esc(r.year.main)}</p><p style="margin:4px 0">${esc(r.year.lead)} ${esc(r.year.xi)} ${esc(r.year.ji)}</p><p class="mute" style="margin:0">${esc(r.year.xie)}</p></details></div>`;
- const H=(x,ttl)=>`<p class="verdict" style="font-size:16px">${TG(x.plain.head)}</p>
-  <p style="margin:4px 0 10px">${esc(x.plain.an)}</p>${LV(ttl||"六大面向",x.cats)}
+ const H=(x,ttl)=>`${EVD(x.plain.head,x.plain.an,x)}${LV(ttl||"六大面向",x.cats)}
   <details><summary class="mute">術語依據</summary>
   <div class="mute">外氣：${esc(x.chars)}</div>
   <div>變弱：${esc(x.hurt)}　變強：${esc(x.gain)}　氣聚在：${esc(x.jq)}</div>
@@ -160,10 +161,10 @@ function render(r){
   <div class="mb"><div class="mute" style="margin-bottom:8px">大運 ${m.yun}</div>
   ${LV("本月六大面向",MC(m))}
   <div class="tabs"><button type="button" class="tb on" data-p="S">上半月・干氣為主<br><small>事情在明處</small></button><button type="button" class="tb" data-p="Z">下半月・支氣為主<br><small>暗中、出其不意</small></button></div>
-  <div class="pane" data-p="S"><span class="sc ${cl(m.S.s)}">${m.S.sym}（${m.S.s}）</span>${H(m.S,"上半月六大面向（干氣為主）")}<button type="button" class="rt noprint" data-mi="${i}" data-h="S">圓桌討論（上半月）</button><div class="rto"></div></div>
-  <div class="pane" data-p="Z" hidden><span class="sc ${cl(m.Z.s)}">${m.Z.sym}（${m.Z.s}）</span>${H(m.Z,"下半月六大面向（支氣為主）")}<button type="button" class="rt noprint" data-mi="${i}" data-h="Z">圓桌討論（下半月）</button><div class="rto"></div></div>
+  <div class="pane" data-p="S">${H(m.S,"上半月六大面向（干氣為主）")}<button type="button" class="rt noprint" data-mi="${i}" data-h="S">圓桌討論（上半月）</button><div class="rto"></div></div>
+  <div class="pane" data-p="Z" hidden>${H(m.Z,"下半月六大面向（支氣為主）")}<button type="button" class="rt noprint" data-mi="${i}" data-h="Z">圓桌討論（下半月）</button><div class="rto"></div></div>
   ${m.zr.length?`<div class="note zr"><b>沖合提醒</b><br>${m.zr.map(esc).join("<br>")}</div>`:""}
-  <div class="tell"><b>說給客人聽</b>　<button type="button" class="cp">複製</button><p>${esc(m.tell.replace(/【[^】]*】/g,""))}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></div></div></details>`).join("")+`</div>`;
+  <details class="lv tell"><summary>說給客人聽</summary><button type="button" class="cp">複製</button><p>${esc(m.tell.replace(/【[^】]*】/g,""))}${m.zr.length?"另外，"+esc(m.zr.map(z=>z.split("：")[1]).join("；"))+"。":""}</p></details></div></details>`).join("")+`</div>`;
  h+=`<p class="mute">分數為生抑洩扶換算（-2～+2），僅供老師複核手批參考。</p>`;
  h+=`<div class="card noprint" id="fpc"></div>`;
  $("out").innerHTML=h;
