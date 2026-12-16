@@ -77,6 +77,10 @@ main{padding:12px 12px 40px}
     <select id="tz"><option value="">鐘錶時</option><option value="1">真太陽時（經度）</option><option value="2">真太陽時（經度＋均時差）</option></select>
     <select id="pl" style="display:none"></select><input id="lon" type="number" step="0.01" min="100" max="140" placeholder="經度" style="display:none;width:6em">
     <label><input type="radio" name="s" value="m" required>男</label><label><input type="radio" name="s" value="f">女</label>
+    <select id="mar" title="婚姻"><option value="">婚姻不詳</option><option>已婚</option><option>未婚</option><option>離異</option><option>喪偶</option></select>
+    <select id="kid" title="子女"><option value="">子女不詳</option><option value="有">有子女</option><option value="無">無子女</option></select>
+    <select id="fa" title="父親"><option value="">父親不詳</option><option value="健在">父親健在</option><option value="已故">父親已故</option></select>
+    <select id="mo" title="母親"><option value="">母親不詳</option><option value="健在">母親健在</option><option value="已故">母親已故</option></select>
     <button>推算</button>
     <button type="button" id="pr" style="background:var(--panel2);color:var(--gold)">列印</button>
     <button type="button" id="lg" style="background:var(--panel2);color:var(--gold)">最近問事</button>
@@ -107,7 +111,7 @@ $("lg").onclick=async()=>{$("err").textContent="";const j=await fetch("/api/ask?
  const f=t=>{const d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
  $("out").innerHTML='<div class="card"><h2>最近問事（'+j.list.length+' 筆）</h2>'+(j.list.length?'<table><tr><th>時間</th><th>LINE 名稱</th><th>類別</th><th>所問之事</th><th>籤</th></tr>'+j.list.map(x=>'<tr><td>'+f(x.t)+'</td><td>'+esc(x.name||"—")+(x.who?'<br><span class="mute">稟告：'+esc(x.who)+'</span>':'')+'</td><td>'+ASKN[x.a]+'</td><td>'+esc(x.q)+'</td><td>第'+((x.n-1)*6+x.y+1)+'籤</td></tr>').join("")+'</table>':'<p class="mute">還沒有人問事</p>')+'</div>'};
 $("f").addEventListener("submit",async e=>{e.preventDefault();$("err").textContent="";$("out").innerHTML="";
- const p0={t:TOK,y:$("yr").value,b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:document.querySelector("input[name=s]:checked").value};
+ const p0={t:TOK,y:$("yr").value,b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:document.querySelector("input[name=s]:checked").value,mar:$("mar").value,kid:$("kid").value,fa:$("fa").value,mo:$("mo").value};
  if($("tz").value){const lon=$("pl").value===""?$("lon").value:$("pl").value;if(!lon){$("err").textContent="請選出生地或填經度";return}Object.assign(p0,{lon,eot:$("tz").value==="2"?"1":"0",pl:$("pl").selectedOptions[0].textContent})}
  const q=new URLSearchParams(p0);
  const j=await fetch("/api/teacher?"+q).then(r=>r.json()).catch(()=>({ok:false,reason:"net"}));
@@ -175,11 +179,11 @@ function render(r){
 // ===== 複盤＋圓桌 =====
 let CUR=null,LASTR=null;
 const AREAS=["財富","事業","職場","人際","關係家庭","健康"];
-function formData(){const p={b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:(document.querySelector("input[name=s]:checked")||{}).value};if($("tz").value){const lon=$("pl").value===""?$("lon").value:$("pl").value;Object.assign(p,{lon,eot:$("tz").value==="2"?"1":"",pl:$("pl").selectedOptions[0].textContent})}return p}
+function formData(){const p={b:$("bd").value,h:$("hh").value,mi:$("mi").value,s:(document.querySelector("input[name=s]:checked")||{}).value,mar:$("mar").value,kid:$("kid").value,fa:$("fa").value,mo:$("mo").value};if($("tz").value){const lon=$("pl").value===""?$("lon").value:$("pl").value;Object.assign(p,{lon,eot:$("tz").value==="2"?"1":"",pl:$("pl").selectedOptions[0].textContent})}return p}
 const FP=(op,body)=>fetch("/api/fupan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({op,t:TOK},body||{}))}).then(r=>r.json()).catch(()=>({ok:false,reason:"net"}));
-function fillForm(c){$("bd").value=c.b;$("hh").value=c.h==null?"":c.h;$("mi").value=c.mi||0;const rb=document.querySelector(`input[name=s][value=${c.s}]`);if(rb)rb.checked=true;
+function fillForm(c){["mar","kid","fa","mo"].forEach(k=>$(k).value=c[k]||"");$("bd").value=c.b;$("hh").value=c.h==null?"":c.h;$("mi").value=c.mi||0;const rb=document.querySelector(`input[name=s][value=${c.s}]`);if(rb)rb.checked=true;
  if(c.lon){$("tz").value=c.eot?"2":"1";const o=[...$("pl").options].find(o=>o.value===String(c.lon));if(o)$("pl").value=o.value;else{$("pl").value="";$("lon").value=c.lon}}else $("tz").value="";tzUI()}
-const same=(c,p)=>c&&c.b===p.b&&String(c.h)===String(p.h)&&String(c.mi||0)===String(p.mi||0)&&c.s===p.s;
+const same=(c,p)=>c&&c.b===p.b&&String(c.h)===String(p.h)&&String(c.mi||0)===String(p.mi||0)&&c.s===p.s&&["mar","kid","fa","mo"].every(k=>(c[k]||"")===(p[k]||""));
 const who=()=>CUR?{id:CUR.id}:formData();
 async function fpInit(r){
  LASTR=r;if(CUR&&!same(CUR,formData()))CUR=null;

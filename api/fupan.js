@@ -13,6 +13,7 @@ function readBody(req) {
   return new Promise(ok => { let s = ""; req.on("data", c => s += c); req.on("end", () => { try { ok(JSON.parse(s || "{}")) } catch (e) { ok({}) } }); });
 }
 const J = x => { try { return JSON.parse(x) } catch (e) { return null } };
+const pick = (v, ok) => ok.includes(v) ? v : "";
 const clip = (s, n) => String(s == null ? "" : s).slice(0, n);
 
 // 盤的輸入（與詳批頁相同欄位）
@@ -20,7 +21,7 @@ function inpOf(c, Y) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c.b || "");
   if (!m || !/^[mf]$/.test(c.s || "")) throw new Error("input");
   return { y: +m[1], m: +m[2], d: +m[3], hour: c.h === "" || c.h == null ? null : Math.max(0, Math.min(23, +c.h)), minute: Math.max(0, Math.min(59, +(c.mi || 0))), sex: c.s,
-    lon: c.lon !== undefined && c.lon !== "" && c.lon != null && isFinite(+c.lon) && +c.lon > 100 && +c.lon < 140 ? +c.lon : null, eot: c.eot === "1" || c.eot === true, place: clip(c.pl, 12), year: Math.max(1900, Math.min(2100, +Y || 2027)) };
+    lon: c.lon !== undefined && c.lon !== "" && c.lon != null && isFinite(+c.lon) && +c.lon > 100 && +c.lon < 140 ? +c.lon : null, eot: c.eot === "1" || c.eot === true, place: clip(c.pl, 12), year: Math.max(1900, Math.min(2100, +Y || 2027)), st: { mar: pick(c.mar, ["已婚", "未婚", "離異", "喪偶"]), kid: pick(c.kid, ["有", "無"]), fa: pick(c.fa, ["健在", "已故"]), mo: pick(c.mo, ["健在", "已故"]) } };
 }
 const halfOf = (r, mi, half) => { const m = r.months[mi]; return half === "S" ? m.S : m.Z; };
 const verdictOf = s => s >= 1 ? "好" : s > 0 ? "偏吉" : s === 0 ? "平" : s > -1.5 ? "偏糟" : "糟";
@@ -111,14 +112,14 @@ module.exports = async function handler(req, res) {
     switch (p.op) {
       case "list": {
         const [h] = await redis([["HGETALL", "fp:charts"]]);
-        const L = []; for (let i = 0; i < (h || []).length; i += 2) { const c = J(h[i + 1]); if (c) L.push({ id: c.id, name: c.name, s: c.s, b: c.b, h: c.h, mi: c.mi, lon: c.lon, eot: c.eot, pl: c.pl, t: c.t }); }
+        const L = []; for (let i = 0; i < (h || []).length; i += 2) { const c = J(h[i + 1]); if (c) L.push({ id: c.id, name: c.name, s: c.s, b: c.b, h: c.h, mi: c.mi, lon: c.lon, eot: c.eot, pl: c.pl, mar: c.mar || "", kid: c.kid || "", fa: c.fa || "", mo: c.mo || "", t: c.t }); }
         L.sort((a, b) => (b.t || 0) - (a.t || 0));
         res.status(200).json({ ok: true, list: L }); return;
       }
       case "save": {
         inpOf(p, 2027);
         const nid = id || crypto.randomBytes(4).toString("hex");
-        const c = { id: nid, name: clip(p.name, 20) || "未命名", b: p.b, h: p.h == null ? "" : String(p.h), mi: String(p.mi || 0), s: p.s, lon: p.lon || "", eot: p.eot ? "1" : "", pl: clip(p.pl, 12), t: Date.now() };
+        const c = { id: nid, name: clip(p.name, 20) || "未命名", b: p.b, h: p.h == null ? "" : String(p.h), mi: String(p.mi || 0), s: p.s, lon: p.lon || "", eot: p.eot ? "1" : "", pl: clip(p.pl, 12), mar: pick(p.mar, ["已婚", "未婚", "離異", "喪偶"]), kid: pick(p.kid, ["有", "無"]), fa: pick(p.fa, ["健在", "已故"]), mo: pick(p.mo, ["健在", "已故"]), t: Date.now() };
         await redis([["HSET", "fp:charts", nid, JSON.stringify(c)]]);
         res.status(200).json({ ok: true, id: nid }); return;
       }

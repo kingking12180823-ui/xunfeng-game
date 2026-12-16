@@ -241,14 +241,15 @@ function compute0(inp0, P0) {
   const natZ = P.map(p => p ? p[1] : null);
   // 天干的食傷、印星（不含日主）＝遇凶時的保護力量（司螢居士）
   const prot = [...new Set([0, 1, 3].filter(k => P[k]).map(k => B.groupOf(dg, GWX[GAN.indexOf(P[k][0])])).filter(g => g === "食傷" || g === "印星"))];
+  const ST = inp.st || {};
   const AGE = YEAR - inp.y, PREV = {}, INJ = HU.natalInjury(nat);
   const months = B.monthsOf(YEAR).map((gz, i) => {
     const q = B.qiOf(YGZ, i), y = yunAt(new Date(jie[i].getTime() + 7 * 864e5)), yw = yunWOf(P0.yun, y.yr);
-    let S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月上半" });
+    let S = half(nat, dg, W, [gz[0], ...q.gan, y.gz[0]], ["月干", ...q.gan.map(() => "年干氣"), `大運干${Math.round(yw.gan * 10)}/10`], prot, [1, ...q.gan.map(() => 1), yw.gan], inp.sex, { sex: inp.sex, age: AGE, st: ST, prev: PREV, inj: INJ, mi: i, mlab: gz + "月上半" });
     HU.remember(PREV, S.ev, gz + "月上半", i);
-    let Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex, { sex: inp.sex, age: AGE, prev: PREV, inj: INJ, mi: i, mlab: gz + "月下半" });
+    let Z = half(nat, dg, W, [gz[1], ...q.zhi, y.gz[1]], ["月支", ...q.zhi.map(() => "年支氣"), `大運支${Math.round(yw.zhi * 10)}/10`], prot, [1, ...q.zhi.map(() => 1), yw.zhi], inp.sex, { sex: inp.sex, age: AGE, st: ST, prev: PREV, inj: INJ, mi: i, mlab: gz + "月下半" });
     HU.remember(PREV, Z.ev, gz + "月下半", i);
-    const hc = { sex: inp.sex, age: AGE, nat, dg, W, mi: i };
+    const hc = { sex: inp.sex, age: AGE, nat, dg, W, mi: i, st: ST };
     const S0 = S, Z0 = Z;
     S = mixHalf(S0, Z0, hc, null, P0.mixS); Z = mixHalf(Z0, S0, hc, null, P0.mixZ);
     const zr = [];
@@ -260,7 +261,7 @@ function compute0(inp0, P0) {
   });
   // 本命的病（胡一鳴：原局的傷要運年月引動才應驗）
   const trig = {}; months.forEach(m => ["S", "Z"].forEach(k => m[k].ev.filter(e => e.selfInj).forEach(e => e.src.split("；").forEach(sx => { const pos = sx.slice(0, 2); (trig[pos] = trig[pos] || []).push(m.gz + (k === "S" ? "上半" : "下半")); }))));
-  const sick = Object.keys(INJ).filter(k => k[0] !== "@").map(pos => { const it = nat.items.find(x => x.pos === pos), ss = HU.shishen(dg, it.ch), g = B.groupOf(dg, it.e), kin = HU.kinOf(ss, inp.sex, AGE, pos), xi = W[it.e] > 0;
+  const sick = Object.keys(INJ).filter(k => k[0] !== "@").map(pos => { const it = nat.items.find(x => x.pos === pos), ss = HU.shishen(dg, it.ch), g = B.groupOf(dg, it.e), kin = HU.kinOf(ss, inp.sex, AGE, pos, ST), xi = W[it.e] > 0;
     return `${pos}${it.ch}${ss}被${INJ[pos]}${HU.shishen(dg, INJ[pos])}剋：${HU.MATTER[g][HU.stageOf(AGE)].split("、").slice(0, 2).join("、")}${kin ? "（" + kin + "）" : ""}先天有傷${xi ? "，又是你用得到的，是命中的「病」" : ""}；${trig[pos] ? "今年在" + [...new Set(trig[pos])].join("、") + "被引動" : "今年沒有被引動"}`; });
   const rd = R.read(P, inp.sex, YEAR);
   const cur = yunAt(new Date(Date.UTC(YEAR, 6, 1)));
@@ -287,7 +288,7 @@ function compute0(inp0, P0) {
   const yCnt = { g: HV.filter(v => v > 0.05).length, z: HV.filter(v => Math.abs(v) <= 0.05).length, x: HV.filter(v => v < -0.05).length };
   // 流年總評也用胡一鳴批命：流年干支＋大運干支（依年中所在大運年數消長）作用到本命，逐字論應事
   const ywY = yunWOf(P0.yun, cur.yr);
-  const yctx = L => ({ sex: inp.sex, age: AGE, prev: {}, inj: INJ, mi: -1, mlab: "", dg, W: B.weights(nat, L).w, nat, year: true });
+  const yctx = L => ({ sex: inp.sex, age: AGE, st: ST, prev: {}, inj: INJ, mi: -1, mlab: "", dg, W: B.weights(nat, L).w, nat, year: true });
   const oYG = B.outer(nat, [YGZ[0], cur.gz[0]], ["流年干", `大運干${Math.round(ywY.gan * 10)}/10`], [1, ywY.gan]);
   const oYZ = B.outer(nat, [YGZ[1], cur.gz[1]], ["流年支", `大運支${Math.round(ywY.zhi * 10)}/10`], [1, ywY.zhi]);
   const hG = HU.read(yctx("G"), oYG, oYG.delta), hZ = HU.read(yctx("Z"), oYZ, oYZ.delta);
