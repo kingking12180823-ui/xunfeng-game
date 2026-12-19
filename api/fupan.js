@@ -76,7 +76,7 @@ const AIS = [
   { k: "GPT", env: "OPENAI_API_KEY", model: () => process.env.OPENAI_MODEL || "gpt-6.1-sol",
     call: async (key, model, sys, user) => (await postJSON("https://api.openai.com/v1/chat/completions", { Authorization: "Bearer " + key }, { model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], max_completion_tokens: 6000 })).choices[0].message.content },
   { k: "Gemini", env: "GEMINI_API_KEY", model: () => process.env.GEMINI_MODEL || "gemini-4-carbon",
-    call: async (key, model, sys, user) => { const j = await postJSON(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": key }, { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }], store: false }); return ((j.candidates || [])[0] || {}).content.parts.map(p => p.text || "").join(""); } },
+    call: async (key, model, sys, user) => { const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, body = { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }], store: false, generationConfig: { thinkingConfig: { thinkingLevel: "LOW" } } }; let j; try { j = await postJSON(url, { "x-goog-api-key": key }, body); } catch (e) { if (!/thinking|INVALID_ARGUMENT|Unknown name/i.test(e.message)) throw e; delete body.generationConfig; j = await postJSON(url, { "x-goog-api-key": key }, body); } return ((j.candidates || [])[0] || {}).content.parts.map(p => p.text || "").join(""); } },
   { k: "Claude", env: "ANTHROPIC_API_KEY", model: () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
     call: async (key, model, sys, user) => (await postJSON("https://api.anthropic.com/v1/messages", { "x-api-key": key, "anthropic-version": "2023-06-01" }, { model, max_tokens: 3000, system: sys, messages: [{ role: "user", content: user }] })).content.map(x => x.text || "").join("") }
 ];
@@ -90,12 +90,12 @@ function promptOf(R, actual) {
     actual ? `實際發生（老師複盤記錄）：${actual}` : "實際發生：尚未記錄",
     "請回答：① 你判這半月吉凶比率與理由（指出哪個十神受傷或得利）；② 你最贊成哪一家、哪條規則，為什麼；③ 若有實際發生的事，系統哪裡判對、哪裡判錯，建議怎麼修正規則。"].join("\n\n");
 }
-async function aiRound(R, actual) {
+async function aiRound(R, actual, only) {
   const user = promptOf(R, actual);
-  const out = await Promise.all(AIS.map(async a => {
+  const out = await Promise.all(AIS.filter(a => !only || a.k === only).map(async a => {
     const key = (process.env[a.env] || "").trim(), model = a.model();
     if (!key) return { k: a.k, model, ok: false, text: `尚未設定金鑰（Vercel 環境變數 ${a.env}）` };
-    try { return { k: a.k, model, ok: true, text: clip(await T(50000, a.call(key, model, SYS, user)), 3000) }; }
+    try { return { k: a.k, model, ok: true, text: clip(await T(57000, a.call(key, model, SYS, user)), 3000) }; }
     catch (e) { return { k: a.k, model, ok: false, text: "呼叫失敗：" + clip(e.message || e, 200) }; }
   }));
   return out;
@@ -178,8 +178,9 @@ module.exports = async function handler(req, res) {
         const R = roundtable(c, Y, mi, half);
         let actual = clip(p.actual, 200);
         if (!actual && id) { const [h] = await redis([["HGETALL", "fp:ev:" + id]]); for (let i = 0; i < (h || []).length; i += 2) { const e = J(h[i + 1]); if (e && e.Y === Y && e.mi === mi && e.half === half) actual += `${e.area}${e.gx}：${e.note}；`; } }
-        const ai = await aiRound(R, actual);
-        if (id) await redis([["HSET", "fp:rt:" + id, `${Y}-${mi}-${half}`, JSON.stringify({ t: Date.now(), ai, summary: R.summary })]]);
+        const only = AIS.some(a => a.k === p.who) ? p.who : null;
+        const ai = await aiRound(R, actual, only);
+        if (id) await redis([["HSET", "fp:rt:" + id, `${Y}-${mi}-${half}` + (only ? "-" + only : ""), JSON.stringify({ t: Date.now(), ai, summary: R.summary })]]);
         res.status(200).json({ ok: true, R, ai }); return;
       }
       case "rule": {
